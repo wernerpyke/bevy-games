@@ -2,8 +2,10 @@ mod camera;
 mod combat;
 mod effects;
 mod enemy;
+mod flow;
 mod forest;
 mod house;
+mod hud;
 mod input;
 mod map;
 mod player;
@@ -38,6 +40,7 @@ fn main() {
                     ratio: camera::HUD_BAR_HEIGHT / camera::VIEW_HEIGHT,
                 },
             },
+            game_kit::app_state::AppFlowPlugin::new(game_kit::app_state::AppState::Playing),
             game_kit::collision::CollisionPlugin {
                 allow_sliding: true,
                 cell_size: camera::CELL_SIZE,
@@ -78,6 +81,8 @@ fn main() {
             spawning::SpawningPlugin,
             combat::CombatPlugin,
             effects::EffectsPlugin,
+            flow::FlowPlugin,
+            hud::HudPlugin,
         ))
         .run();
 }

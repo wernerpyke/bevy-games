@@ -143,6 +143,7 @@ fn load_hook(In(load): In<MapLoad>, world: &mut World) {
         map: registered.map,
     });
     world.insert_resource(HouseCell(house));
+    crate::flow::reset_counts(world);
     let _ = world.run_system_cached(number_rows_like_the_file);
     let _ = world.run_system_cached(crate::house::spawn_house);
     let _ = world.run_system_cached(crate::forest::spawn_forest);
@@ -152,7 +153,7 @@ fn load_hook(In(load): In<MapLoad>, world: &mut World) {
 
 /// Runs on `ReloadMap` (F1, sent by the kit): checks the file first, then lets the kit load the map again. A file
 /// with an error is reported and nothing changes.
-fn reload_map(world: &mut World) {
+pub fn reload_map(world: &mut World) {
     let checked = read_source()
         .and_then(|(name, source)| check(&name, &source))
         .and_then(|_| reload_current_map(world));

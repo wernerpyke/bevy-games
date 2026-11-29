@@ -4,7 +4,7 @@
 //!
 //! Commands are separated by `;`:
 //! - `teleport:<feet_x>:<feet_y>`   put the feet of the controlled entity at a position
-//! - `hold:<keys>:<seconds>`        hold arrow keys, `z`, `x`, `c`, `v`, `1` to `4`, `escape` or `f1` to `f3`, for example `hold:up:3` or `hold:up+left:2`. A
+//! - `hold:<keys>:<seconds>`        hold arrow keys, `z`, `x`, `c`, `v`, `1` to `4`, `escape`, `enter`, `space` or `f1` to `f3`, for example `hold:up:3` or `hold:up+left:2`. A
 //!   short hold of `x` (`hold:x:0.1`) is one key press
 //! - `click:<world_x>:<world_y>`    a left mouse click at a world position (`pointer::WorldClick`)
 //! - `ui_click:<x>:<y>`            a left click on the UI at a window position in art pixels from the top left (the
@@ -226,6 +226,8 @@ fn key(name: &str) -> Option<KeyCode> {
         "3" => Some(KeyCode::Digit3),
         "4" => Some(KeyCode::Digit4),
         "escape" => Some(KeyCode::Escape),
+        "enter" => Some(KeyCode::Enter),
+        "space" => Some(KeyCode::Space),
         "f1" => Some(KeyCode::F1),
         "f2" => Some(KeyCode::F2),
         "f3" => Some(KeyCode::F3),
@@ -604,6 +606,8 @@ mod tests {
             ("3", KeyCode::Digit3),
             ("4", KeyCode::Digit4),
             ("escape", KeyCode::Escape),
+            ("enter", KeyCode::Enter),
+            ("space", KeyCode::Space),
             ("f1", KeyCode::F1),
             ("f2", KeyCode::F2),
             ("f3", KeyCode::F3),

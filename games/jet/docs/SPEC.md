@@ -1,6 +1,6 @@
 # Jet: specification
 
-Status: draft (2026-11-26). The port from Pyxel is in progress: the map, the house, the forest, the player, the Spinners and the spawning are built. The combat (kills, house damage, the heal charge, particles) is built; the HUD and game over are not. Decisions: `adr.md`.
+Status: draft (2026-11-26). The port from Pyxel is in progress: the map, the house, the forest, the player, the Spinners and the spawning are built. The combat (kills, house damage, the heal charge, particles) is built; the HUD, pause and game over are built. Decisions: `adr.md`.
 
 Source: the Pyxel game Jet and its port brief, `~/Dark/pyxel/games/jet/BRIEF-port.md` (outside this repo). This file copies the rules of the brief that the port keeps, converted to the new cell size, and the changes the user decided. Where this file and the brief differ, this file wins.
 
@@ -179,9 +179,9 @@ These numbers are settings the designer tunes.
 ## 9. UI and flow
 
 - No title screen in the port (`adr-jt8`). The game starts playing.
-- HUD bar (56 px, top): survival time and kill count (`adr-jt9`).
-- Pause: the kit pause. The key is open (plan question Q11).
-- Game over: the 4th hit on the house stops play, and a screen shows "house destroyed" and the survival time. A key restarts everything (`adr-jt8`).
+- HUD bar (56 px, top), at the left: the clock icon and the survival time, then the skull icon and the kill count (`adr-jt9`). Icons: `hud.aseprite` (48 × 48). The time is a stopwatch in game time, `MM:SS.tt` in hundredths (cut, not rounded), fixed width, up to 99:59.99. Fonts: DSEG7 Classic Bold for numbers, DSEG14 Classic Bold for words (OFL, `assets/fonts/`); DSEG draws `!` as a full-width blank, so words are separated with `!`, not a space.
+- Pause: the kit pause, `Escape`. The game is dimmed and shows "PAUSED". Jet systems that change the game (`PlayerSet`, `EnemySet`, `flow::GameplaySet`) run only while playing and not paused; the kit systems stop with game time.
+- Game over: the 4th hit on the house stops play. Game time is frozen, so the field stays as it was behind a snow-coloured screen with "HOUSE DESTROYED", the survival time, the kills and "PRESS ENTER". `Enter` restarts: the map is loaded again as on F1 (house, forest, player, spawner, enemies, difficulty), and the time and kills go back to zero (`adr-jt8`). F1 also resets the time and kills.
 - Kit debug tools: F1 reload, F2 info box, F3 grid and overlays, scripted runs.
 
 ## 10. Art
@@ -212,4 +212,4 @@ Asked at their plan step (`dev-docs/PLAN-jet-port.md`):
 - Q7: spawning with the kit spawner (extended) or a Jet director. Answered: the kit spawner, extended (`adr-jt18`, `adr-x63`).
 - Q8: the flow field and spreading: in the kit or in Jet first.
 - Q9: answered, colour feedback is drawn in the art (`adr-jt19`).
-- Q11: the pause key and the restart key.
+- Q11: the pause key and the restart key. Answered (play tested): `Escape` (the kit default) and `Enter`.

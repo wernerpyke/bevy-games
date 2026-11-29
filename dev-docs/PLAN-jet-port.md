@@ -19,6 +19,8 @@ Source brief: `~/Dark/pyxel/games/jet/BRIEF-port.md` (outside this repo). Step 0
 
 **Step 5 is done and committed (2026-11-29, `48974b4`), then the particles were made more spectacular after play testing: layered effects at 1:1 pixel size, a light ice dusting for the house hit, and new particle frames drawn by Claude and accepted by the user (`particles.aseprite`, `Blood`, `Ice`, `Heal`).** Kit `DrawNextToParent` (`adr-x65`) committed in `cbe15bd`. Jet: `combat.rs` (attack zone swept over the frame, `adr-jt20`; kills; `Kills`; heal charge and `Charged` overlay), `house.rs` (`HouseDamage`, gauge, `Hurt`/`Heal`, pulse, `HouseDestroyed` sent once, nothing else happens yet: game over is step 6), `effects.rs` and `assets/effects/*.particle.ron` (first values; the user tunes them), `PlayerStats` and `Travel` in `player.rs`. Scripted runs seen: a kill (blood, overlay), a hit (gauge 1), a heal (gauge gone, `Heal`, particles), a charged bump at an undamaged house (charge kept, ran out at 2.0 s), 4 hits (destroyed). Not seen: the pulse and the `Hurt` frames (too fast for a screenshot), the feel. **Next: step 6.** Q9 is answered: the user draws the colour states as tags (`adr-jt19`). Agree the tag names with the user and list them in `art-tags.md` before the code plays them.
 
+**Step 6 is done, play tested by the user, committed and pushed (2026-11-29). Next: step 7 (swarm: flow field and spreading; ask Q8 before any kit change).** `hud.rs` (stopwatch `MM:SS.tt`, kills, icons at the left of the bar), `flow.rs` (kit `AppFlowPlugin` in `Playing`, `Escape` pause with "PAUSED", `GameplaySet`, game over with frozen game time and a screen, `Enter` restarts through the F1 reload path; `reset_counts` in the map `load` hook). Kit: script keys `enter` and `space`. Fonts DSEG7 and DSEG14 Classic Bold (OFL). Seen in scripted runs: the HUD, a kill counted, pause, game over after 4 hits, the screen 6 s later, the restart (time and kills at zero, new house). Two early runs gave all-black screenshots after game over; undisturbed runs did not, and the user had touched the window then. Not seen in the user's play test.
+
 **Settled 2026-11-29: the house damage is a gauge overlay** (`adr-jt19`). The user added a `damage` layer and the ping-pong tags `Damage_1` to `Damage_3` to `house.aseprite`. A throwaway test (a child sprite of the house looping `Damage_3`) showed it lines up with the house and animates; the user accepted it as the mechanism for step 5, and the test code was removed. The heal charge uses the same technique: the user drew `Charged` (frames 11–12, a looping teal sparkle) in `player.aseprite`, played on a child sprite while charged (replaces `IdleCharged` and `MoveCharged`). **All art for step 5 is drawn** (2026-11-29): the gauge, the `Charged` overlay, and `Blood`, `Debris`, `Heal` in `particles.aseprite` (one frame each; `art-tags.md`).
 
 | Step | Commit | What exists |
@@ -28,6 +30,8 @@ Source brief: `~/Dark/pyxel/games/jet/BRIEF-port.md` (outside this repo). Step 0
 | 2 | `338fc7b`, `b82b5b4` | Kit `cell_area` (`adr-x62`); map `assets/maps/1.txt` (checked by the user), house, forest, empty top HUD bar, F1/F2/F3, depth sort (`adr-jt14`, `adr-jt15`) |
 | 3 | `358fd77` | `input.rs` (key rules), `player.rs` (collision `adr-jt16`, confirmed), kit `screen_fx` (`CameraShake`, `CameraFollowSet`); the camera shakes on every block except the house (`adr-jt10`) |
 | 4 | `f52ff1f` | Kit spawner groups, places, `set_every`, `first_after_gap`, `CollisionWorld::is_blocked` (`adr-x63`); `enemy.rs` (Spinner, `RaidHouse`, hit on the target point, `adr-jt17`); `spawning.rs` (difficulty from the level number, `adr-jt18`); kit fix: `segment_hit` stops a line through a convex corner into a shape (Spinners had stalled at a corner contact and backed out) |
+| 5 | `48974b4`, `245f321` | `combat.rs`, `house.rs` damage gauge, heal charge, `effects.rs` and layered particles (`adr-jt20`); kit `DrawNextToParent` (`cbe15bd`, `adr-x65`) |
+| 6 | this commit | `hud.rs` (stopwatch, kills, `hud.aseprite` icons, DSEG fonts), `flow.rs` (pause, game over, restart); kit script keys `enter`, `space` |
 
 What step 5 builds on (all in `games/jet/src/`):
 
@@ -102,7 +106,7 @@ These define the feel. Keep them unless the user changes them:
 | Q7 | Answered: the kit spawner is extended (`adr-x63`, `adr-jt18`). | 4 |
 | Q8 | Spreading and the flow field: add them to the kit (a kit change, so ask), or keep them in Jet first? | 7 |
 | Q9 | Answered 2026-11-28: no tint and no palette swap. The user draws every colour state as frames and tags (`adr-jt19`). | 5 |
-| Q11 | Pause key (`Escape`, the kit default) and the restart key on the game-over screen. | 6 |
+| Q11 | Answered 2026-11-29 (play tested): `Escape` (kit default) pauses, `Enter` restarts. | 6 |
 
 ## Facts found while writing this plan
 
@@ -189,7 +193,7 @@ Every game uses one cell size for all its maps, and sets it in code. The `cell:`
 - Check: `lint`, `test game-kit`, `build` (all games), a scripted run of each game with `--debug`.
 - Commit on its own, when the user says so.
 
-### 5. Combat, house and particles (next)
+### 5. Combat, house and particles (done)
 
 - Kill: an enemy in the zone gets `Dead` at once, stops (kit `Stunned`), plays `Die` once; `remove_finished` already despawns it. Count kills for the HUD (step 6).
 - Attack zone (Q5): a `HitBox` ahead of the moving player, taken from a `PlayerStats` resource with one width scale (1.0 now), so a power-up can widen the zone and the shockwave later; the depth stays 1 cell. Every live enemy in it dies. Test the zone for all four directions, a still player (no kill), and a dead enemy (skipped).
@@ -199,14 +203,17 @@ Every game uses one cell size for all its maps, and sets it in code. The `cell:`
 - Particles with `game_kit::fx` (`particles.md`): a blood burst on a kill (it replaces the Pyxel pixel splatter), a burst at the house on damage, a heal effect on the house and on the player. Effect files in `assets/effects/`, particle sprites from `.aseprite` tags through `FxLooks`. The user tunes the look.
 - Check: scripted runs of a kill, a house hit, a heal, and a heal with no damage.
 
-### 6. HUD, pause and game over
+### 6. HUD, pause and game over (done)
 
 - `AppFlowPlugin` starts in `Playing` (no title). Pause with the kit pause key (Q11). The timers use game time, so pause stops spawning and level-ups.
-- HUD: survival time and kill count in the 28 px top bar (children of the kit `Hud` root, kit `label`).
+- HUD: survival time and kill count in the 56 px top bar (children of the kit `Hud` root, kit `label`). Agreed 2026-11-29:
+  - Icons from `assets/art/hud.aseprite` (48 × 48, tags `Clock` and `Skull`, made empty; the user draws them; `art-tags.md`), each in front of its number.
+  - Font: DSEG7 Classic Bold (`assets/fonts/DSEG7Classic-Bold.ttf`, OFL, from the official DSEG v0.46 release; licence in `assets/fonts/OFL.txt`), a seven-segment LCD look. Add it to the game's asset loading so the HUD never shows a missing font.
+  - The clock is a stopwatch in game time (pause stops it): `MM:SS.tt`, in hundredths of a second (for example `01:23.45`; confirmed by the user). Fixed width, so the digits do not move.
 - `HouseDestroyed` → `AppState::GameOver`. A `state_root` screen shows "house destroyed" and the survival time. A key restarts: a full reset (enemies, house, timers, difficulty, player, HUD counts). Reuse the F1 reset path where it fits.
 - Check: a scripted run with a fast difficulty (a test seed or a script command) that reaches the game-over screen and restarts.
 
-### 7. Swarm: flow field and spreading
+### 7. Swarm: flow field and spreading (next)
 
 - Measure first: frame time and path search queue with 50 and 200 Spinners on the kit `Mover`.
 - Explore a flow field: one search out from the house (or one per target point) on the nav grid, rebuilt when the collision world changes. Each Spinner reads its next step. Compare it with the `Mover` on cost and look.

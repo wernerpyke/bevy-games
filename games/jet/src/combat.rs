@@ -75,6 +75,7 @@ impl Plugin for CombatPlugin {
                 Update,
                 (kill_in_zone, charge_on_kill, heal_at_house, run_down_charge)
                     .chain()
+                    .in_set(crate::flow::GameplaySet)
                     .after(PlayerSet)
                     .before(EnemySet),
             )

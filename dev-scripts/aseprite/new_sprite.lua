@@ -11,6 +11,8 @@
 --   layer:  name of the layer (default Layer 1)
 --   frames: number of (empty) frames (default 1). Only frame 1 gets the fill.
 --   tags:   comma separated tag names, one per frame in order, for example tags=Full,Empty (needs frames=<same count>)
+--   art:    name of an empty layer added on top; the first layer is then hidden and filled on every frame
+--           (a drawing backdrop the game does not draw), for example layer=backdrop fill=14 art=art
 local palette_spr = app.sprite
 local out = app.params["out"]
 local width = tonumber(app.params["width"])
@@ -41,6 +43,18 @@ end
 local frames = tonumber(app.params["frames"]) or 1
 for _ = 2, frames do
   spr:newEmptyFrame()
+end
+
+-- art=<name>: the first layer becomes a hidden backdrop (filled on every frame), with an empty art layer above it.
+local art = app.params["art"]
+if art then
+  if fill then
+    for f = 2, frames do
+      spr:newCel(layer, f, layer:cel(1).image, Point(0, 0))
+    end
+  end
+  layer.isVisible = false
+  spr:newLayer().name = art
 end
 local tags = app.params["tags"]
 if tags then

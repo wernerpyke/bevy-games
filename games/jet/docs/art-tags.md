@@ -57,6 +57,7 @@ More colours are added with the particles. Add a colour to this file first, then
 | `trees.aseprite` | 64 × 64 | 5 | `backdrop` (hidden), `art` | None. Each frame is one tree variant (2 × 2 cells), shown as a still frame, each picked as often. The game picks from every frame of the file (kit `RandomStaticFrame`), so a new frame is a new tree with no code change. The 5th tree was added by the user on 2026-11-28. Drawn by the user (2026-11-26, as `trees2.aseprite`); it replaced the Pyxel trees (32 × 32, 8 variants) on 2026-11-28. |
 | `shockwave.aseprite` | 96 × 32 | 4 | `backdrop` (hidden), `art` | `Wave` 1–4 |
 | `particles.aseprite` | 32 × 32 | 9 | `backdrop` (hidden), `art` | Drawn by Claude on 2026-11-29 at the user's request, in 4 × 4 blocks (`draw_grids.lua`); accepted by the user and made the real file (it replaced the user's one-frame scatter of dots: `Blood`, `Debris`, `Heal`). `Blood` 1–3 (a shaded red drop that shrinks), `Ice` 4–6 (a blue flake with a light centre that shrinks; replaced `Debris` for the house hit), `Heal` 7–9 (a teal sparkle with a white centre that shrinks). One shape per frame: the emitters make the scatter. The user may redraw or replace it. |
+| `hud.aseprite` | 48 × 48 | 2 | `backdrop` (hidden), `art` | `Clock` 1, `Skull` 2: the HUD icons for the survival time and the kill count (step 6). Made empty on 2026-11-29 with `new_sprite.lua` for the user to draw. Drawn by the user on 2026-11-29 (black line art: a clock face and a skull). 48 px fits the 56 px HUD bar with a 4 px margin. |
 
 Tag use in the game (from `SPEC.md`):
 
@@ -64,6 +65,7 @@ Tag use in the game (from `SPEC.md`):
 - `spinner`: `Move` loops while walking (not rotated). `Die` plays once when the player kills it. `Kill` plays once when it hits the house.
 - `house`: `Idle` loops. `Hurt` and `Heal` play once on a hit and a heal, then `Idle` again. `Damage_<n>` loops on a second sprite over the house while the damage is n (1 to 3, and `Damage_3` once destroyed); none at 0.
 - `shockwave`: `Wave` loops one cell ahead of the moving player, rotated.
+- `hud`: `Clock` and `Skull` are still frames in the HUD bar and on the game over screen, each before its number.
 - `particles`: `Blood` on a kill, `Ice` off the house on damage (a light dusting), `Heal` on the house and the player on a heal. Each event plays layers of effect files in `assets/effects/` (`kill_*`, `house_*`, `heal_*`; motion, size, fade), listed back to front in `effects.rs`. A layer shows its look at the drawn size or 2× (the kit crops each look to a square of its visible pixels: `Blood` 16, `Ice` 12, `Heal` 20 px), so no pixel is lost. Each frame is one shape, and the frames of a tag play over each particle's life; the user tunes the files.
 
 ## Tags to draw for step 5
