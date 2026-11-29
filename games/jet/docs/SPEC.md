@@ -130,13 +130,17 @@ One kind now: the **Spinner**. More kinds come later (section 12).
 
 ### House damage
 
-| Damage level | House look (a tag drawn by the user, `adr-jt19`) |
+Damage = Spinner hits − heals. It starts at 0 and never goes below 0. The house itself keeps its look (`Idle`, with `Hurt` on a hit and `Heal` on a heal). A gauge drawn over the house shows the damage (`adr-jt19`, changed 2026-11-29):
+
+| Damage | Gauge overlay |
 |---|---|
-| 0 | `Idle`, as drawn |
-| 1 | Damage 1 (the brief: pink `#FF9798`) |
-| 2 | Damage 2 (the brief: magenta-red `#D4186C`) |
-| 3 | Damage 3 (the brief: purple `#7E2072`) |
-| 4th hit | Destroyed: game over (section 9) |
+| 0 | None |
+| 1 | Tag `Damage_1` loops (ping-pong) |
+| 2 | Tag `Damage_2` loops (ping-pong) |
+| 3 | Tag `Damage_3` loops (ping-pong) |
+| 4 | Destroyed: game over (section 9) |
+
+The gauge is a second sprite of `house.aseprite` at the house's position, above it. Its frames have pixels only on the `damage` layer. The user tunes each level in Aseprite (the tag's frames, direction and durations); the code only picks the tag.
 
 Each damage and each heal makes the house pulse: scale 1.0 → 1.2 → 1.0 about its centre, 0.1 s in all.
 
@@ -144,7 +148,7 @@ Each damage and each heal makes the house pulse: scale 1.0 → 1.2 → 1.0 about
 
 1. A kill gives a heal charge for 2 s. The player is teal-green while charged.
 2. While charged, the player runs into a solid house cell (not the roof row).
-3. House damaged: the level goes down by 1, the colour follows, the charge is used and the player is drawn as normal again, the house pulses.
+3. House damaged: the damage goes down by 1, the gauge follows, the charge is used and the player is drawn as normal again, the house pulses.
 4. House not damaged: nothing happens and the player keeps the charge.
 5. 2 s with no kill: the charge is lost.
 

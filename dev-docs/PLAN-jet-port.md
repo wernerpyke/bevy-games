@@ -18,6 +18,8 @@ Source brief: `~/Dark/pyxel/games/jet/BRIEF-port.md` (outside this repo). Step 0
 
 **Next: step 5 (combat, house and particles). Start by asking Q5.** Q9 is answered: the user draws the colour states as tags (`adr-jt19`). Agree the tag names with the user and list them in `art-tags.md` before the code plays them.
 
+**Settled 2026-11-29: the house damage is a gauge overlay** (`adr-jt19`). The user added a `damage` layer and the ping-pong tags `Damage_1` to `Damage_3` to `house.aseprite`. A throwaway test (a child sprite of the house looping `Damage_3`) showed it lines up with the house and animates; the user accepted it as the mechanism for step 5, and the test code was removed. Still to draw for step 5: `IdleCharged` and `MoveCharged` in `player.aseprite`, and `Blood`, `Debris`, `Heal` in `particles.aseprite` (`art-tags.md`, "Tags to draw for step 5").
+
 | Step | Commit | What exists |
 |---|---|---|
 | 0 | `a3a2b79` | Crate, `SPEC.md`, `adr-jt1` to `adr-jt12`, `adr-x61` |
@@ -190,7 +192,8 @@ Every game uses one cell size for all its maps, and sets it in code. The `cell:`
 
 - Kill: an enemy in the zone gets `Dead` at once, stops (kit `Stunned`), plays `Die` once; `remove_finished` already despawns it. Count kills for the HUD (step 6).
 - Attack zone (Q5): a `HitBox` ahead of the moving player, taken from a `PlayerStats` resource, so a power-up can change it later. Every live enemy in it dies. Test the zone for all four directions, a still player (no kill), and a dead enemy (skipped).
-- `house.rs`: damage level 0 to 3, then destroyed (`HouseDestroyed` message). A tag per level, drawn by the user (`adr-jt19`). A pulse of 1.0 → 1.2 → 1.0 over 0.1 s about the centre.
+- `house.rs`: damage = hits − heals, 0 to 3, then destroyed at 4 (`HouseDestroyed` message). A gauge overlay: a child sprite of `house.aseprite` above the house plays `Damage_<n>`, hidden at 0 (`adr-jt19`, changed 2026-11-29). The house plays `Hurt` once on a hit and `Heal` once on a heal, then `Idle`. Check in a screenshot that the `damage` layer's opacity comes through. A pulse of 1.0 → 1.2 → 1.0 over 0.1 s about the centre.
+- Draw order of child sprites: the gauge must draw just above the house. The test used a bare local z (0.01), which breaks `adr-x9` (z numbers only in `layers.rs`). The player's trail and shockwave already share the player's z, so their order is not fixed either. Read `draw-order.md` and the symptom index, then ask: a kit way to put a child sprite just above (or below) its parent, or a Jet constant in a game layers file.
 - Heal charge: a kill sets it to 2 s, and each kill resets the time. The player shows its charged tags while charged (`adr-jt19`). Blocked by the house while charged and the house is damaged: heal one level, use the charge, pulse. Not damaged: keep the charge. Unit tests for these rules.
 - Particles with `game_kit::fx` (`particles.md`): a blood burst on a kill (it replaces the Pyxel pixel splatter), a burst at the house on damage, a heal effect on the house and on the player. Effect files in `assets/effects/`, particle sprites from `.aseprite` tags through `FxLooks`. The user tunes the look.
 - Check: scripted runs of a kill, a house hit, a heal, and a heal with no damage.
