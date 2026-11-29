@@ -53,17 +53,18 @@ More colours are added with the particles. Add a colour to this file first, then
 |---|---|---|---|---|
 | `player.aseprite` | 32 × 32 | 12 | `backdrop` (hidden), `art` | `Idle` 1–2 (500 ms), `Move` 3–6, `Trail` 7–10, `Charged` 11–12 (62 ms, forward): a teal sparkle, the heal charge overlay (added by the user 2026-11-29) |
 | `spinner.aseprite` | 32 × 32 | 8 | `backdrop` (hidden), `art` | `Move` 1–4, `Die` 5–6 (grey), `Kill` 7–8 (red X) |
-| `house.aseprite` | 128 × 128 | 13 | `backdrop` (hidden), `house`, `over`, `over2`, `anim`, `damage` | `Idle` 1–4 (250 ms; named `Smoke`, with a separate `smoke` layer, until 2026-11-28), `Hurt` 5–6 (250 ms), `Heal` 7–8 (250 ms). `Damage_Level` 9–13 (250 ms): the damage gauge, only on the `damage` layer (added by the user 2026-11-29). `Damage_1` 9–10, `Damage_2` 9–11 and `Damage_3` 9–13, all ping-pong: the gauge at each damage level, overlapping `Damage_Level` (added 2026-11-29; the user tunes them). `Hurt`, `Heal` and the gauge are not played yet (step 5). The chimney smoke and a small shift of the window change between frames. |
+| `house.aseprite` | 128 × 128 | 13 | `backdrop` (hidden), `house`, `over`, `over2`, `anim`, `damage` | `Idle` 1–4 (250 ms; named `Smoke`, with a separate `smoke` layer, until 2026-11-28), `Hurt` 5–6 (250 ms), `Heal` 7–8 (250 ms). `Damage_Level` 9–13 (250 ms): the damage gauge, only on the `damage` layer (added by the user 2026-11-29). `Damage_1` 9–10, `Damage_2` 9–11 and `Damage_3` 9–13, all ping-pong: the gauge at each damage level, overlapping `Damage_Level` (added 2026-11-29; the user tunes them). The chimney smoke and a small shift of the window change between frames. |
 | `trees.aseprite` | 64 × 64 | 5 | `backdrop` (hidden), `art` | None. Each frame is one tree variant (2 × 2 cells), shown as a still frame, each picked as often. The game picks from every frame of the file (kit `RandomStaticFrame`), so a new frame is a new tree with no code change. The 5th tree was added by the user on 2026-11-28. Drawn by the user (2026-11-26, as `trees2.aseprite`); it replaced the Pyxel trees (32 × 32, 8 variants) on 2026-11-28. |
 | `shockwave.aseprite` | 96 × 32 | 4 | `backdrop` (hidden), `art` | `Wave` 1–4 |
 | `particles.aseprite` | 32 × 32 | 3 | `backdrop` (hidden), `art` | `Blood` 1, `Debris` 2, `Heal` 3: one frame each, drawn by the user (2026-11-29), 23 to 26 px across. The particle size on screen is set in the effect files, so a look can be drawn larger than it is shown. One cell, like Long Way's particle file; the kit crops each look to its visible pixels. Frame durations are not used: the effect file spreads the frames over a particle's life. |
 
 Tag use in the game (from `SPEC.md`):
 
-- `player`: `Idle` while still (not rotated). `Move` plays once on a start or a turn, rotated, and holds its last frame. `Trail` loops on a separate sprite one cell behind the player. `Charged` loops on a second sprite over the player while the heal charge lasts; it turns with the player (step 5).
+- `player`: `Idle` while still (not rotated). `Move` plays once on a start or a turn, rotated, and holds its last frame. `Trail` loops on a separate sprite one cell behind the player. `Charged` loops on a second sprite over the player while the heal charge lasts; it turns with the player.
 - `spinner`: `Move` loops while walking (not rotated). `Die` plays once when the player kills it. `Kill` plays once when it hits the house.
-- `house`: `Idle` loops. `Hurt` and `Heal`: to be played once on a hit and a heal (step 5). `Damage_<n>`: loops on a second sprite over the house while the damage is n (1 to 3); none at 0 (step 5).
+- `house`: `Idle` loops. `Hurt` and `Heal` play once on a hit and a heal, then `Idle` again. `Damage_<n>` loops on a second sprite over the house while the damage is n (1 to 3, and `Damage_3` once destroyed); none at 0.
 - `shockwave`: `Wave` loops one cell ahead of the moving player, rotated.
+- `particles`: `Blood` on a kill, `Debris` at the house on damage, `Heal` on the house and the player on a heal. The effect files are `assets/effects/blood`, `debris` and `heal.particle.ron` (motion, size, fade); the user tunes them.
 
 ## Tags to draw for step 5
 

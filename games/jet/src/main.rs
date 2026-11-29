@@ -1,4 +1,6 @@
 mod camera;
+mod combat;
+mod effects;
 mod enemy;
 mod forest;
 mod house;
@@ -65,6 +67,7 @@ fn main() {
             game_kit::movement_debug::MovementDebugPlugin,
             game_kit::rng::RngPlugin { env_prefix: "JET" },
             game_kit::spawner::SpawnerPlugin,
+            game_kit::fx::FxPlugin,
         ))
         .add_plugins((
             map::MapPlugin,
@@ -73,6 +76,8 @@ fn main() {
             player::PlayerPlugin,
             enemy::EnemyPlugin,
             spawning::SpawningPlugin,
+            combat::CombatPlugin,
+            effects::EffectsPlugin,
         ))
         .run();
 }

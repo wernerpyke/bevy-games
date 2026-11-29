@@ -1,0 +1,20 @@
+#![enable(implicit_some)]
+// The house takes damage: debris thrown up from the house, falling back. Look: particles.aseprite `Debris`.
+(
+    spawn_rate: 0.001,
+    spawn_amount: 10,
+    emission_shape: Circle(40.0),
+    lifetime: (0.7, 0.3),
+    linear_speed: (300.0, 0.4),
+    direction: ((0.0, 1.0), 0.3),
+    linear_damp: (1.0, 0.0),
+    gravity_direction: ((0.0, -1.0), 0.0),
+    gravity_speed: (700.0, 0.2),
+    scale: (16.0, 0.0),
+    scale_curve: (points: [(16.0, 0.0, None), (12.0, 0.8, None), (0.0, 1.0, None)]),
+    color_curve: (points: [
+        ((red: 1.0, green: 1.0, blue: 1.0, alpha: 1.0), 0.0, None),
+        ((red: 1.0, green: 1.0, blue: 1.0, alpha: 1.0), 0.8, None),
+        ((red: 1.0, green: 1.0, blue: 1.0, alpha: 0.0), 1.0, None),
+    ]),
+)

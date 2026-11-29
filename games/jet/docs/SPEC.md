@@ -1,6 +1,6 @@
 # Jet: specification
 
-Status: draft (2026-11-26). The port from Pyxel is in progress: the map, the house, the forest, the player, the Spinners and the spawning are built. The combat (kills, house damage) is not. Decisions: `adr.md`.
+Status: draft (2026-11-26). The port from Pyxel is in progress: the map, the house, the forest, the player, the Spinners and the spawning are built. The combat (kills, house damage, the heal charge, particles) is built; the HUD and game over are not. Decisions: `adr.md`.
 
 Source: the Pyxel game Jet and its port brief, `~/Dark/pyxel/games/jet/BRIEF-port.md` (outside this repo). This file copies the rules of the brief that the port keeps, converted to the new cell size, and the changes the user decided. Where this file and the brief differ, this file wins.
 
@@ -116,14 +116,14 @@ One kind now: the **Spinner**. More kinds come later (section 12).
 
 | Event | Result |
 |---|---|
-| Hits the house | Stops and is marked dead at once. Plays the red kill X once (2 frames). The house takes 1 damage (logged only until the combat is built). Removed when the animation ends. |
+| Hits the house | Stops and is marked dead at once. Plays the red kill X once (2 frames). The house takes 1 damage. Removed when the animation ends. |
 | In the player's attack zone | Dies (section 7). |
 
 ## 7. Combat and the house
 
 ### The player attacks
 
-- The moving player is the weapon. The attack zone is a strip 3 cells wide, one cell ahead of the player, across the direction of travel: where the shockwave is drawn. The exact zone is tuned by play (plan question Q5).
+- The moving player is the weapon. The attack zone is a strip 3 cells wide, one cell ahead of the player, across the direction of travel: where the shockwave is drawn. It covers the whole step of each frame, so a fast frame cannot pass an enemy (`adr-jt20`). `PlayerStats::attack_width_scale` widens the zone and the shockwave for a power-up, never deepens it. An enemy dies when its hit box (its cell) overlaps the zone.
 - Every live enemy in the zone dies: it stops, is marked dead at once (so no check sees it again, `adr-jt11`), plays the grey die animation once (2 frames, 16 fps), shows a burst of particles, and is removed when the animation ends.
 - Each kill gives the player a heal charge for 2 s. Each kill resets the 2 s.
 - A player standing still kills nothing. Enemies never hurt the player. The player has no HP.
@@ -207,7 +207,7 @@ None.
 Asked at their plan step (`dev-docs/PLAN-jet-port.md`):
 
 - Q4: collision point and sliding for the player. Answered: `adr-jt16` (the Pyxel rule), confirmed in play.
-- Q5: the attack zone size, and how a power-up changes it.
+- Q5: the attack zone size, and how a power-up changes it. Answered: 3 × 1 cells, one width scale (`adr-jt20`).
 - Q6: when a Spinner counts as hitting the house. Answered: when it arrives at its target point (`adr-jt17`).
 - Q7: spawning with the kit spawner (extended) or a Jet director. Answered: the kit spawner, extended (`adr-jt18`, `adr-x63`).
 - Q8: the flow field and spreading: in the kit or in Jet first.

@@ -7,6 +7,7 @@ use bevy::prelude::*;
 use bevy_aseprite_ultra::prelude::{AnimationEvents, AnimationRepeat, AseAnimation};
 use game_kit::animation::tag_sprite;
 use game_kit::depth::DepthSort;
+use game_kit::hitbox::HitBox;
 use game_kit::movement::{FollowSet, MoveGoal, MoveState, Mover, StrategySet, Stunned};
 use game_kit::rng::GameRng;
 use game_kit::spawner::{SpawnRequest, SpawnedBy};
@@ -17,6 +18,8 @@ use crate::map::{HouseCell, cell_corner};
 
 const MOVE: &str = "Move";
 const KILL: &str = "Kill";
+/// Played once when the player kills the enemy.
+pub const DIE: &str = "Die";
 
 /// The kinds of enemy. A new kind is a new row of the tables below and its own art.
 #[derive(Component, Clone, Copy, Debug, PartialEq, Eq)]
@@ -32,6 +35,16 @@ impl EnemyKind {
         }
     }
 
+    /// The body the attack zone hits, about the sprite centre (the `Transform`). A Spinner fills its cell.
+    pub fn hit_box(self) -> HitBox {
+        match self {
+            EnemyKind::Spinner => HitBox {
+                offset: Vec2::ZERO,
+                half_size: Vec2::splat(CELL_SIZE / 2.0),
+            },
+        }
+    }
+
     pub fn art(self) -> &'static str {
         match self {
             EnemyKind::Spinner => "art/spinner.aseprite",
@@ -42,19 +55,24 @@ impl EnemyKind {
 #[derive(Component)]
 pub struct Enemy;
 
-/// Set the moment an enemy hits the house (or, later, is killed). No check sees it again (`adr-jt11`), and it is
+/// Set the moment an enemy hits the house or is killed. No check sees it again (`adr-jt11`), and it is
 /// removed when its last animation ends.
 #[derive(Component)]
 pub struct Dead;
 
 /// The filter for enemies that are still in play.
-type Alive = (With<Enemy>, Without<Dead>);
+pub type Alive = (With<Enemy>, Without<Dead>);
 
 /// The Jet strategy: walk to one of the target points next to the house. `target` is the index into `target_feet`.
 #[derive(Component, Clone, Copy, Debug)]
 pub struct RaidHouse {
     pub target: usize,
 }
+
+/// The enemy systems that run after the kit moved the enemies: house hits, removal. Kills run before it, so an enemy
+/// killed in the frame it arrives does not also hit the house.
+#[derive(SystemSet, Debug, Hash, PartialEq, Eq, Clone)]
+pub struct EnemySet;
 
 pub struct EnemyPlugin;
 
@@ -66,8 +84,9 @@ impl Plugin for EnemyPlugin {
                 Update,
                 (hit_house, remove_finished, report_stuck)
                     .chain()
-                    .after(FollowSet),
-            );
+                    .in_set(EnemySet),
+            )
+            .configure_sets(Update, EnemySet.after(FollowSet));
     }
 }
 
@@ -110,6 +129,7 @@ fn spawn_enemies(
             kind,
             SpawnedBy(request.spawner),
             Mover::new(kind.speed()),
+            kind.hit_box(),
             RaidHouse { target },
             DepthSort { feet_offset: half },
             Transform::from_translation((request.position + Vec2::new(0.0, half)).extend(0.0)),

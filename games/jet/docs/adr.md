@@ -159,3 +159,11 @@
 **Rationale.** The art is now black line art with hand shading (`adr-jt5`). A tint multiplies colours, so it cannot recolour black, and it would change the shading too. A palette swap would need a mapping for every shade the user adds. Drawn frames need no shader code, and they let a state look different in more than colour (cracks or smoke on a damaged house, for example).
 
 **How to apply.** A colour state is a tag. The names are agreed in `art-tags.md` before the code plays them: **Changed 2026-11-29:** the heal charge is an overlay too: a second sprite of `player.aseprite` loops `Charged` over the player while the charge lasts (it replaced `IdleCharged` and `MoveCharged`). Also changed 2026-11-29: the house damage is a gauge drawn over the house, not a recoloured house: a second sprite plays `Damage_1` to `Damage_3` (ping-pong tags the user tunes in Aseprite), and none at 0 damage. Damage is hits − heals. When a tag is missing, the game logs a warning and keeps the current look; it does not recolour. This answers Q9 of the port plan.
+
+## adr-jt20. The attack zone is the shockwave strip, swept over the frame; a power-up widens it with one scale (2026-11-29)
+
+**Decision.** The attack zone is 3 cells across the direction of travel and 1 cell deep, one cell ahead of the player's centre: where the shockwave is drawn. It covers the whole step of the frame (the zone at the start of the step joined with the zone at its end), and only while the player moves. `PlayerStats::attack_width_scale` (1.0 now) is the one number a power-up changes: it scales the width of the zone and of the shockwave sprite, never the depth. Every live enemy whose hit box (its cell) overlaps the zone dies.
+
+**Rationale.** The user chose one scale that changes only the width (Q5, 2026-11-29). A deeper zone would kill enemies the player has not reached, which would change the feel of the fast player. At 30 cells per second the player moves half a cell per frame at 60 fps, and more on a slow frame, so a zone tested only at the end of the frame could jump over an enemy.
+
+**How to apply.** Change the zone through `PlayerStats`, never with a second constant. The shockwave sprite reads the same scale, so what is drawn is what kills.

@@ -42,6 +42,33 @@ const WAVE: &str = "Wave";
 #[derive(Component)]
 pub struct Player;
 
+/// The player's values that a power-up can change later (`SPEC.md` section 12). The one place they live.
+#[derive(Resource, Clone, Copy, Debug, PartialEq)]
+pub struct PlayerStats {
+    /// Scales the width of the attack zone and the shockwave sprite, never their depth (Q5, 2026-11-29).
+    pub attack_width_scale: f32,
+}
+
+impl Default for PlayerStats {
+    fn default() -> Self {
+        PlayerStats {
+            attack_width_scale: 1.0,
+        }
+    }
+}
+
+/// This frame's step of the player: where its centre started and ended, and the direction. None when the player did
+/// not try to move this frame. The attack zone sweeps along it.
+#[derive(Component, Clone, Copy, Debug, Default, PartialEq)]
+pub struct Travel(pub Option<Stroke>);
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Stroke {
+    pub from: Vec2,
+    pub to: Vec2,
+    pub dir: Dir,
+}
+
 /// The trail one cell behind the moving player and the shockwave one cell ahead. Children of the player, so they
 /// move and turn with it.
 #[derive(Component)]
@@ -75,12 +102,14 @@ pub struct PlayerPlugin;
 
 impl Plugin for PlayerPlugin {
     fn build(&self, app: &mut App) {
-        app.add_message::<PlayerBlocked>().add_systems(
-            Update,
-            (steer, move_player, shake_at_wall, show_motion)
-                .chain()
-                .in_set(PlayerSet),
-        );
+        app.init_resource::<PlayerStats>()
+            .add_message::<PlayerBlocked>()
+            .add_systems(
+                Update,
+                (steer, move_player, shake_at_wall, show_motion)
+                    .chain()
+                    .in_set(PlayerSet),
+            );
     }
 }
 
@@ -89,6 +118,7 @@ pub fn spawn_player(In(start): In<Vec2>, mut commands: Commands, server: Res<Ass
         Player,
         Controlled,
         Steering::default(),
+        Travel::default(),
         Shown::default(),
         DepthSort { feet_offset: HALF },
         Transform::from_translation(start.extend(0.0)),
@@ -157,17 +187,21 @@ fn move_player(
     time: Res<Time>,
     world: Res<CollisionWorld>,
     houses: Query<&Blocker, With<House>>,
-    mut players: Query<(&mut Transform, &mut Steering), With<Player>>,
+    mut players: Query<(&mut Transform, &mut Steering, &mut Travel), With<Player>>,
     mut blocked: MessageWriter<PlayerBlocked>,
 ) {
     let map = map_rect();
     let house = houses.iter().next().map(|blocker| blocker.0);
-    for (mut transform, mut steering) in &mut players {
+    for (mut transform, mut steering, mut travel) in &mut players {
         let Some(dir) = steering.current else {
+            if travel.0.is_some() {
+                travel.0 = None;
+            }
             continue;
         };
+        let from = transform.translation.truncate();
         let moved = step(
-            transform.translation.truncate(),
+            from,
             dir,
             SPEED * time.delta_secs(),
             HALF,
@@ -176,6 +210,11 @@ fn move_player(
         );
         transform.translation.x = moved.centre.x;
         transform.translation.y = moved.centre.y;
+        travel.0 = Some(Stroke {
+            from,
+            to: moved.centre,
+            dir,
+        });
         if let Some(at) = moved.blocked_at {
             steering.stop();
             let by = blocked_by(at, house);
@@ -207,6 +246,7 @@ fn shake_at_wall(mut blocked: MessageReader<PlayerBlocked>, mut shake: MessageWr
 fn show_motion(
     mut commands: Commands,
     server: Res<AssetServer>,
+    stats: Res<PlayerStats>,
     mut players: Query<(
         Entity,
         &Steering,
@@ -235,7 +275,12 @@ fn show_motion(
                             Attached,
                             Sprite::default(),
                             tag_animation(&server, SHOCKWAVE_ART, WAVE),
-                            Transform::from_xyz(0.0, CELL_SIZE, 0.0),
+                            // The art faces up, so its width is local x.
+                            Transform::from_xyz(0.0, CELL_SIZE, 0.0).with_scale(Vec3::new(
+                                stats.attack_width_scale,
+                                1.0,
+                                1.0,
+                            )),
                         ));
                     });
                 }
