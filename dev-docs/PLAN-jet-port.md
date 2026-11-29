@@ -17,7 +17,7 @@ Source brief: `~/Dark/pyxel/games/jet/BRIEF-port.md` (outside this repo). Step 0
 
 **The user is shading the sprites by hand for a more 3D look, a little at a time** (`art-tags.md`, "Common rules"). Do not redraw or recolour a sprite. When a file changes, update `art-tags.md` and check its tags against the code (the house tag rename broke the game once).
 
-**Next: step 5 (combat, house and particles), in a fresh session. Start by asking Q5 (attack zone) and the child sprite draw order question (step 5 below).** Q9 is answered: the user draws the colour states as tags (`adr-jt19`). Agree the tag names with the user and list them in `art-tags.md` before the code plays them.
+**Now: step 5 (combat, house and particles). Q5 and the child draw order are answered (2026-11-29); the kit `DrawNextToParent` (`adr-x65`) is built and tested, not committed.** Q9 is answered: the user draws the colour states as tags (`adr-jt19`). Agree the tag names with the user and list them in `art-tags.md` before the code plays them.
 
 **Settled 2026-11-29: the house damage is a gauge overlay** (`adr-jt19`). The user added a `damage` layer and the ping-pong tags `Damage_1` to `Damage_3` to `house.aseprite`. A throwaway test (a child sprite of the house looping `Damage_3`) showed it lines up with the house and animates; the user accepted it as the mechanism for step 5, and the test code was removed. The heal charge uses the same technique: the user drew `Charged` (frames 11–12, a looping teal sparkle) in `player.aseprite`, played on a child sprite while charged (replaces `IdleCharged` and `MoveCharged`). **All art for step 5 is drawn** (2026-11-29): the gauge, the `Charged` overlay, and `Blood`, `Debris`, `Heal` in `particles.aseprite` (one frame each; `art-tags.md`).
 
@@ -97,7 +97,7 @@ These define the feel. Keep them unless the user changes them:
 | # | Question | Step |
 |---|---|---|
 | Q4 | Answered: one point at the leading edge on the centre line, no grown areas, no kit sliding (`adr-jt16`). | 3 |
-| Q5 | Attack zone: a hit box 3 cells wide and 1 cell deep in front of the player, the size of the shockwave. Tune by play. Should a power-up change it by one number (for example a scale)? | 5 |
+| Q5 | Answered 2026-11-29: a hit box 3 cells wide and 1 cell deep in front of the moving player, the size of the shockwave. `PlayerStats` has one scale number, and it scales only the width (of the hit box and the shockwave sprite), never the depth. | 5 |
 | Q6 | Answered: a Spinner hits the house when it arrives at its target point (`adr-jt17`). | 4 |
 | Q7 | Answered: the kit spawner is extended (`adr-x63`, `adr-jt18`). | 4 |
 | Q8 | Spreading and the flow field: add them to the kit (a kit change, so ask), or keep them in Jet first? | 7 |
@@ -192,9 +192,9 @@ Every game uses one cell size for all its maps, and sets it in code. The `cell:`
 ### 5. Combat, house and particles (next)
 
 - Kill: an enemy in the zone gets `Dead` at once, stops (kit `Stunned`), plays `Die` once; `remove_finished` already despawns it. Count kills for the HUD (step 6).
-- Attack zone (Q5): a `HitBox` ahead of the moving player, taken from a `PlayerStats` resource, so a power-up can change it later. Every live enemy in it dies. Test the zone for all four directions, a still player (no kill), and a dead enemy (skipped).
+- Attack zone (Q5): a `HitBox` ahead of the moving player, taken from a `PlayerStats` resource with one width scale (1.0 now), so a power-up can widen the zone and the shockwave later; the depth stays 1 cell. Every live enemy in it dies. Test the zone for all four directions, a still player (no kill), and a dead enemy (skipped).
 - `house.rs`: damage = hits − heals, 0 to 3, then destroyed at 4 (`HouseDestroyed` message). A gauge overlay: a child sprite of `house.aseprite` above the house plays `Damage_<n>`, hidden at 0 (`adr-jt19`, changed 2026-11-29). The house plays `Hurt` once on a hit and `Heal` once on a heal, then `Idle`. Check in a screenshot that the `damage` layer's opacity comes through. A pulse of 1.0 → 1.2 → 1.0 over 0.1 s about the centre.
-- Draw order of child sprites: the gauge must draw just above the house. The test used a bare local z (0.01), which breaks `adr-x9` (z numbers only in `layers.rs`). The player's trail and shockwave already share the player's z, so their order is not fixed either. Read `draw-order.md` and the symptom index, then ask: a kit way to put a child sprite just above (or below) its parent, or a Jet constant in a game layers file.
+- Draw order of child sprites (answered 2026-11-29, done): a kit component, `DrawNextToParent::Above` / `::Below` in `depth.rs` (`adr-x65`, `draw-order.md` rule 6b). The gauge and the `Charged` overlay use `Above`. The trail and the shockwave do not overlap the player, so they need none.
 - Heal charge: a kill sets it to 2 s, and each kill resets the time. A child sprite of `player.aseprite` loops `Charged` over the player while charged, and is removed when the charge ends (`adr-jt19`); same draw order question as the gauge. Blocked by the house while charged and the house is damaged: heal one level, use the charge, pulse. Not damaged: keep the charge. Unit tests for these rules.
 - Particles with `game_kit::fx` (`particles.md`): a blood burst on a kill (it replaces the Pyxel pixel splatter), a burst at the house on damage, a heal effect on the house and on the player. Effect files in `assets/effects/`, particle sprites from `.aseprite` tags through `FxLooks`. The user tunes the look.
 - Check: scripted runs of a kill, a house hit, a heal, and a heal with no damage.

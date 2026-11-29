@@ -94,3 +94,4 @@ The decisions are split by area, all with the prefix `x`. This file holds `adr-x
 | x62 | Cell areas: a grid of filled cells that can change while the game runs, drawn in the map as an outline | EXTENSIONS-MAPS.md |
 | x63 | A spawner sends groups, picks free places, and its gap can change during play | EXTENSIONS-GAMEPLAY.md |
 | x64 | The game gives the map cell size, map files do not say it | EXTENSIONS-MAPS.md |
+| x65 | A child sprite is drawn next to its parent by a kit component, `DrawNextToParent` | EXTENSIONS-SCREEN.md |

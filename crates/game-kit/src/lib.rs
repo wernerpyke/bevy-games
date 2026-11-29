@@ -6,7 +6,7 @@
 //!
 //! | Area | Modules | Guide in `dev-docs/extensions/` |
 //! |---|---|---|
-//! | Draw order | `depth` (sort by feet, `SortAtBlocker`, `TieBreakX`), `layers` (every z) | `draw-order.md` |
+//! | Draw order | `depth` (sort by feet, `SortAtBlocker`, `TieBreakX`, `DrawNextToParent`), `layers` (every z) | `draw-order.md` |
 //! | Collision | `collision` (`Blocker`, `CollisionWorld`, sliding), `outline` (merged edges), `groups` (neighbour groups), `area` (ring, band, push geometry) | `collision.md`, `groups.md`, `area-effects.md` |
 //! | Enemies | `movement` (`Mover`, goals), `strategies` (patrol, pursue, sentry), `nav` (path finding), `touch`, `hitbox`, `spawner`, `rng`, `movement_debug` | `enemy-movement.md`, `nav.md`, `spawners.md` |
 //! | Shots and effects | `projectile` (straight and thrown), `fx` (Enoki emitters, follow an owner), `fx_strip` (particle sheets from `.aseprite`) | `projectiles.md`, `particles.md` |

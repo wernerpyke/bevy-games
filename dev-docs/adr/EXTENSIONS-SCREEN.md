@@ -100,3 +100,11 @@ Screen regions, app states, camera, draw order layers and animation. Index of al
 **Rationale.** Jet needs a camera shake, and screen effects are useful to every game. The kit owns the game camera, its follow and its whole-pixel rounding (`adr-x17`), so an offset written by a game could fight them. One kit module puts the offset in the right order and returns the camera exactly when the effect ends.
 
 **How to apply.** A game never moves the `GameCamera` for an effect itself. The kit has no game values. Jet's values are in `adr-jt10`.
+
+## adr-x65. A child sprite is drawn next to its parent by a kit component, `DrawNextToParent` (2026-11-29)
+
+**Decision.** A child sprite that must draw just above or just below its parent (an overlay, a gauge, a shadow) gets `DrawNextToParent::Above` or `::Below`. The kit sets its local z to a quarter of one unit of feet sort. The game writes no z. In debug builds the kit warns about a `DrawNextToParent` with no parent or with its own `DepthSort`.
+
+**Rationale.** Jet's house damage gauge and the player's `Charged` overlay must draw over their parent. The first test used a bare local z (0.01), which breaks `adr-x9` and is ten units of feet sort: a sprite in front of the house could be drawn behind the gauge. The safe offset depends on the kit's private sort steps (`Z_PER_Y`, `Z_PER_X`), so only the kit can choose it (`adr-x56`). The user chose a component over a constant (2026-11-29), so a spawn site never sees a number.
+
+**How to apply.** Spawn the overlay as a child with `DrawNextToParent`, and no `DepthSort`. Keep the parent's `scale.z` at 1: a pulse scales x and y only. Children that do not overlap each other or the parent (Jet's trail and shockwave) need no component.

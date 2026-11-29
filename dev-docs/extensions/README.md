@@ -21,6 +21,7 @@ Read this before you write game code for movement, draw order, collision, maps, 
 |---|---|
 | A character is drawn behind an object it stands in front of, or the order changes with x | `SortAtBlocker` + `Blocker` (`depth.rs`, `adr-x53`) |
 | Neighbouring objects in a row flicker or swap order | `TieBreakX` (`depth.rs`) |
+| An overlay, gauge or shadow child draws on the wrong side of its parent, or of a sprite near it | `DrawNextToParent::Above` or `::Below` (`depth.rs`, `adr-x65`), never a bare local z |
 | A character is not drawn behind a tree it walks behind | `DepthSort` with the real feet offset (`DepthSort` owns it, `adr-x57`) |
 | A pickup or other non-blocking object hides a character standing on its base | `SortAtArea(ground rect)` (`depth.rs`) |
 | A sprite is under the ground or above the HUD | `layers.rs` constants, never a bare z |

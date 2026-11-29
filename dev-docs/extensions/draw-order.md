@@ -29,6 +29,7 @@ Decisions: `adr-x2`, `adr-x53` (sort at the blocked area), `adr-x9`, and `adr-lw
 4. z stays inside `WORLD_HALF_BAND` (100), checked by `debug_assert`. That allows feet y up to about 100000.
 5. The sort runs in `PostUpdate` in `DepthSet`, before `TransformSystems::Propagate`, so a sprite moved or spawned in `Update` is drawn at its new depth in the same frame. A `PostUpdate` system that moves a sorted sprite runs `.before(DepthSet)`. z is written only when it changes, so a still sprite is not propagated again each frame.
 6. An object that blocks (`Blocker`) gets `SortAtBlocker`: the kit sorts it at the bottom of its blocked area plus a private bias of 1, so a character standing at it is drawn in front and one above that line behind (`adr-x53`). An object that does not block (a pickup) gets `SortAtArea(ground rect)` for the same rule. A game never adds the bias by hand (`adr-x56`). Debug builds warn once (`depth:` in the log) about an object with a `Blocker` and a hand-set `DepthSort` at or below that bottom, and about `SortAtBlocker` without a `Blocker`.
+6b. A child sprite that must draw just above or below its parent (an overlay, a gauge, a shadow) gets `DrawNextToParent::Above` or `::Below` (`adr-x65`). The kit sets its local z to a quarter of `Z_PER_Y`: more than any x tie break, less than half a unit of feet y, so it stays on its side of the parent and never passes a sprite one unit lower or higher. The child has no `DepthSort`, and the parent keeps `scale.z` at 1. Debug builds warn (`depth:`) about one with no parent or with its own `DepthSort`. Children that overlap nothing need no component.
 
 ### Layers
 
@@ -70,4 +71,4 @@ A game uses one of the two edge layers. Half-size edge pieces add `EDGE_HALF_Z_O
 
 ## Tests
 
-Inline in `game-kit` `depth.rs`: lower feet in front, ties broken by x, `TieBreakX` moves the tie x, the world band holds far positions, x never beats y. Long Way tests that its scenery breaks ties at the footprint middle (`scenery.rs`).
+Inline in `game-kit` `depth.rs`: lower feet in front, ties broken by x, `TieBreakX` moves the tie x, the world band holds far positions, x never beats y, a `DrawNextToParent` child stays between its parent and sprites one unit lower or higher and is put back after the game writes its `Transform`. Long Way tests that its scenery breaks ties at the footprint middle (`scenery.rs`).

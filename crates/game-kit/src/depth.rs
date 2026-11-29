@@ -9,6 +9,8 @@
 //!   that does not block (a pickup) gets `SortAtArea(ground rect)` for the same rule. Debug builds log a `depth:`
 //!   warning for a blocker that sorts by hand at or below that line, and for `SortAtBlocker` without a `Blocker`.
 //! - A sprite not anchored at the middle of its footprint adds `TieBreakX`, or neighbours in a row can swap order.
+//! - A child overlay, gauge or shadow that must draw just above or below its parent gets `DrawNextToParent`
+//!   (adr-x65), never a bare local z.
 
 use bevy::prelude::*;
 use bevy::transform::TransformSystems;
@@ -25,6 +27,12 @@ const Z_PER_X: f32 = 0.000_000_01;
 
 // The world layer holds feet from y -99000 to 99000 (`layers.rs`).
 const _: () = assert!(Z_PER_Y * 99_000.0 < WORLD_HALF_BAND);
+
+/// Local z of a `DrawNextToParent` child. Larger than any x tie break (`Z_PER_X` over 10000 units), so the child
+/// stays on its side of the parent and of a neighbour that ties with it, and smaller than half of `Z_PER_Y`, so it
+/// never passes a sprite whose feet are one unit lower or higher than the parent's.
+const CHILD_Z: f32 = Z_PER_Y / 4.0;
+const _: () = assert!(CHILD_Z > Z_PER_X * 10_000.0 && CHILD_Z < Z_PER_Y / 2.0);
 
 /// Sorts every `DepthSort` entity by its feet each frame.
 pub struct DepthPlugin {
@@ -49,8 +57,10 @@ impl Plugin for DepthPlugin {
         .configure_sets(PostUpdate, DepthSet.before(TransformSystems::Propagate))
         .add_systems(
             PostUpdate,
-            ((sort_at_blocker, sort_at_area), sort_by_feet)
-                .chain()
+            (
+                ((sort_at_blocker, sort_at_area), sort_by_feet).chain(),
+                draw_next_to_parent,
+            )
                 .in_set(DepthSet),
         );
         #[cfg(debug_assertions)]
@@ -59,6 +69,7 @@ impl Plugin for DepthPlugin {
             (
                 warn_sort_below_blocker,
                 warn_sort_at_blocker_without_blocker,
+                warn_draw_next_to_parent,
             )
                 .in_set(DepthSet),
         );
@@ -221,6 +232,61 @@ fn sort_by_feet(
         if transform.translation.z != z {
             transform.translation.z = z;
         }
+    }
+}
+
+/// Draws a child sprite just above or just below its parent, such as an overlay on a character or a shadow under it.
+/// The kit sets the child's local z, so the game writes no z number (adr-x9). The child sorts with its parent: a
+/// sprite whose feet are lower than the parent's is still in front of both. Do not add `DepthSort` to the child, and
+/// keep the parent's `scale.z` at 1 (a pulse scales x and y), because the local z is multiplied by it.
+#[derive(Component, Clone, Copy, Debug, PartialEq, Eq)]
+pub enum DrawNextToParent {
+    Above,
+    Below,
+}
+
+impl DrawNextToParent {
+    fn z(self) -> f32 {
+        match self {
+            DrawNextToParent::Above => CHILD_Z,
+            DrawNextToParent::Below => -CHILD_Z,
+        }
+    }
+}
+
+/// A child that just got `DrawNextToParent`, or whose `Transform` the game wrote.
+type ChildMoved = Or<(Added<DrawNextToParent>, Changed<Transform>)>;
+
+fn draw_next_to_parent(mut query: Query<(&mut Transform, &DrawNextToParent), ChildMoved>) {
+    for (mut transform, side) in &mut query {
+        let z = side.z();
+        if transform.translation.z != z {
+            transform.translation.z = z;
+        }
+    }
+}
+
+/// Debug builds only: reports, once, a new `DrawNextToParent` that has no parent or also sorts by its feet.
+#[cfg(debug_assertions)]
+fn warn_draw_next_to_parent(
+    new: Query<(Entity, Has<ChildOf>, Has<DepthSort>), Added<DrawNextToParent>>,
+) {
+    for (entity, has_parent, sorts) in &new {
+        if let Some(message) = draw_next_to_parent_problem(has_parent, sorts) {
+            warn!("depth: {entity:?} {message}");
+        }
+    }
+}
+
+fn draw_next_to_parent_problem(has_parent: bool, sorts: bool) -> Option<&'static str> {
+    match (has_parent, sorts) {
+        (_, true) => Some(
+            "has DrawNextToParent and DepthSort: the two fight over its z, remove DepthSort from the child",
+        ),
+        (false, false) => Some(
+            "has DrawNextToParent but no parent, so its z is next to the world origin: spawn it as a child",
+        ),
+        (true, false) => None,
     }
 }
 
@@ -433,6 +499,125 @@ mod tests {
             app.world().get::<Transform>(object).unwrap().translation.z,
             depth_z(-10.0, -49.0)
         );
+    }
+
+    #[derive(Component)]
+    struct Resets;
+
+    fn reset_children(mut children: Query<&mut Transform, With<Resets>>) {
+        for mut transform in &mut children {
+            *transform = Transform::from_xyz(3.0, -7.0, 0.0);
+        }
+    }
+
+    #[test]
+    fn a_child_next_to_its_parent_draws_on_its_side_and_never_passes_a_sprite_one_unit_higher_or_lower()
+     {
+        let mut app = App::new();
+        app.add_plugins((TransformPlugin, DepthPlugin::default()));
+        let sort = || DepthSort { feet_offset: 12.0 };
+        let parent = app
+            .world_mut()
+            .spawn((sort(), Transform::from_xyz(200.0, -40.0, 0.0)))
+            .id();
+        let above = app
+            .world_mut()
+            .spawn((
+                DrawNextToParent::Above,
+                Transform::default(),
+                ChildOf(parent),
+            ))
+            .id();
+        let below = app
+            .world_mut()
+            .spawn((
+                DrawNextToParent::Below,
+                Transform::from_xyz(0.0, 16.0, 5.0),
+                ChildOf(parent),
+            ))
+            .id();
+        // Feet one unit lower (in front), one unit higher (behind), and level but far to the right (a tie).
+        let lower = app
+            .world_mut()
+            .spawn((sort(), Transform::from_xyz(200.0, -41.0, 0.0)))
+            .id();
+        let higher = app
+            .world_mut()
+            .spawn((sort(), Transform::from_xyz(200.0, -39.0, 0.0)))
+            .id();
+        let tie = app
+            .world_mut()
+            .spawn((sort(), Transform::from_xyz(4200.0, -40.0, 0.0)))
+            .id();
+        app.update();
+        let z = |entity| {
+            app.world()
+                .get::<GlobalTransform>(entity)
+                .unwrap()
+                .translation()
+                .z
+        };
+        let parent_z = depth_z(200.0, -52.0);
+        assert_eq!(z(parent), parent_z);
+        assert_eq!(z(above), parent_z + CHILD_Z);
+        assert_eq!(z(below), parent_z - CHILD_Z);
+        assert!(z(higher) < z(below) && z(below) < z(parent));
+        assert!(z(parent) < z(tie) && z(tie) < z(above) && z(above) < z(lower));
+    }
+
+    #[test]
+    fn a_child_whose_transform_the_game_writes_is_put_back_next_to_its_parent_in_the_same_frame() {
+        let mut app = App::new();
+        app.add_plugins((TransformPlugin, DepthPlugin::default()))
+            .add_systems(Update, reset_children);
+        let parent = app
+            .world_mut()
+            .spawn((
+                DepthSort { feet_offset: 4.0 },
+                Transform::from_xyz(-30.0, 60.0, 0.0),
+            ))
+            .id();
+        let child = app
+            .world_mut()
+            .spawn((
+                DrawNextToParent::Above,
+                Transform::default(),
+                ChildOf(parent),
+            ))
+            .id();
+        app.update();
+        app.world_mut().entity_mut(child).insert(Resets);
+        app.update();
+        let drawn = app
+            .world()
+            .get::<GlobalTransform>(child)
+            .unwrap()
+            .translation();
+        assert_eq!(
+            drawn,
+            Vec3::new(-27.0, 53.0, depth_z(-30.0, 56.0) + CHILD_Z)
+        );
+    }
+
+    #[test]
+    fn a_child_next_to_its_parent_with_no_parent_or_its_own_sort_is_reported() {
+        assert_eq!(
+            draw_next_to_parent_problem(true, true),
+            Some(
+                "has DrawNextToParent and DepthSort: the two fight over its z, remove DepthSort from the child"
+            )
+        );
+        assert_eq!(
+            draw_next_to_parent_problem(false, true),
+            draw_next_to_parent_problem(true, true)
+        );
+        assert_eq!(
+            draw_next_to_parent_problem(false, false),
+            Some(
+                "has DrawNextToParent but no parent, so its z is next to the world origin: spawn it as a child"
+            )
+        );
+        assert_eq!(draw_next_to_parent_problem(true, false), None);
     }
 
     #[test]
