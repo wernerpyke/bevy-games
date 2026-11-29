@@ -1,0 +1,18 @@
+#![enable(implicit_some)]
+// Kill, layer 2 of 3: heavy drops thrown up that fall back. Look `Blood` (16 px) at 1:1.
+(
+    spawn_rate: 0.001,
+    spawn_amount: 8,
+    emission_shape: Point,
+    lifetime: (0.6, 0.25),
+    linear_speed: (300.0, 0.4),
+    direction: ((0.0, 1.0), 0.35),
+    gravity_direction: ((0.0, -1.0), 0.0),
+    gravity_speed: (900.0, 0.2),
+    scale: (16.0, 0.0),
+    color_curve: (points: [
+        ((red: 1.0, green: 1.0, blue: 1.0, alpha: 1.0), 0.0, None),
+        ((red: 1.0, green: 1.0, blue: 1.0, alpha: 1.0), 0.85, None),
+        ((red: 1.0, green: 1.0, blue: 1.0, alpha: 0.0), 1.0, None),
+    ]),
+)

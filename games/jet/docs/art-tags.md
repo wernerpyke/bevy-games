@@ -56,7 +56,7 @@ More colours are added with the particles. Add a colour to this file first, then
 | `house.aseprite` | 128 × 128 | 13 | `backdrop` (hidden), `house`, `over`, `over2`, `anim`, `damage` | `Idle` 1–4 (250 ms; named `Smoke`, with a separate `smoke` layer, until 2026-11-28), `Hurt` 5–6 (250 ms), `Heal` 7–8 (250 ms). `Damage_Level` 9–13 (250 ms): the damage gauge, only on the `damage` layer (added by the user 2026-11-29). `Damage_1` 9–10, `Damage_2` 9–11 and `Damage_3` 9–13, all ping-pong: the gauge at each damage level, overlapping `Damage_Level` (added 2026-11-29; the user tunes them). The chimney smoke and a small shift of the window change between frames. |
 | `trees.aseprite` | 64 × 64 | 5 | `backdrop` (hidden), `art` | None. Each frame is one tree variant (2 × 2 cells), shown as a still frame, each picked as often. The game picks from every frame of the file (kit `RandomStaticFrame`), so a new frame is a new tree with no code change. The 5th tree was added by the user on 2026-11-28. Drawn by the user (2026-11-26, as `trees2.aseprite`); it replaced the Pyxel trees (32 × 32, 8 variants) on 2026-11-28. |
 | `shockwave.aseprite` | 96 × 32 | 4 | `backdrop` (hidden), `art` | `Wave` 1–4 |
-| `particles.aseprite` | 32 × 32 | 3 | `backdrop` (hidden), `art` | `Blood` 1, `Debris` 2, `Heal` 3: one frame each, drawn by the user (2026-11-29), 23 to 26 px across. The particle size on screen is set in the effect files, so a look can be drawn larger than it is shown. One cell, like Long Way's particle file; the kit crops each look to its visible pixels. Frame durations are not used: the effect file spreads the frames over a particle's life. |
+| `particles.aseprite` | 32 × 32 | 9 | `backdrop` (hidden), `art` | Drawn by Claude on 2026-11-29 at the user's request, in 4 × 4 blocks (`draw_grids.lua`); accepted by the user and made the real file (it replaced the user's one-frame scatter of dots: `Blood`, `Debris`, `Heal`). `Blood` 1–3 (a shaded red drop that shrinks), `Ice` 4–6 (a blue flake with a light centre that shrinks; replaced `Debris` for the house hit), `Heal` 7–9 (a teal sparkle with a white centre that shrinks). One shape per frame: the emitters make the scatter. The user may redraw or replace it. |
 
 Tag use in the game (from `SPEC.md`):
 
@@ -64,7 +64,7 @@ Tag use in the game (from `SPEC.md`):
 - `spinner`: `Move` loops while walking (not rotated). `Die` plays once when the player kills it. `Kill` plays once when it hits the house.
 - `house`: `Idle` loops. `Hurt` and `Heal` play once on a hit and a heal, then `Idle` again. `Damage_<n>` loops on a second sprite over the house while the damage is n (1 to 3, and `Damage_3` once destroyed); none at 0.
 - `shockwave`: `Wave` loops one cell ahead of the moving player, rotated.
-- `particles`: `Blood` on a kill, `Debris` at the house on damage, `Heal` on the house and the player on a heal. The effect files are `assets/effects/blood`, `debris` and `heal.particle.ron` (motion, size, fade); the user tunes them.
+- `particles`: `Blood` on a kill, `Ice` off the house on damage (a light dusting), `Heal` on the house and the player on a heal. Each event plays layers of effect files in `assets/effects/` (`kill_*`, `house_*`, `heal_*`; motion, size, fade), listed back to front in `effects.rs`. A layer shows its look at the drawn size or 2× (the kit crops each look to a square of its visible pixels: `Blood` 16, `Ice` 12, `Heal` 20 px), so no pixel is lost. Each frame is one shape, and the frames of a tag play over each particle's life; the user tunes the files.
 
 ## Tags to draw for step 5
 
@@ -74,7 +74,7 @@ All drawn by 2026-11-29. Agreed with the user on 2026-11-28 (`adr-jt19`: colour 
 |---|---|---|
 | `house.aseprite` | Done (2026-11-29) | The damage gauge replaced `Idle1` to `Idle3`: `Damage_1` to `Damage_3` are drawn and tagged, see "Files". `Hurt` and `Heal` stay one tag each. |
 | `player.aseprite` | Done (2026-11-29) | `Charged` (an overlay, like the house gauge) replaced `IdleCharged` and `MoveCharged`, see "Files". |
-| `particles.aseprite` | Done (2026-11-29) | `Blood`, `Debris` and `Heal` are drawn, one frame each, see "Files". |
+| `particles.aseprite` | Done (2026-11-29) | `Blood`, `Ice` and `Heal`, drawn by Claude and accepted, see "Files". |
 
 ## Where the files came from
 

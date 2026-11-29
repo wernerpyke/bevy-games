@@ -1,0 +1,17 @@
+#![enable(implicit_some)]
+// Kill, layer 1 of 3: a fast spray of blood in every direction, stopped quickly by drag. Look `Blood` (16 px) at 1:1.
+(
+    spawn_rate: 0.001,
+    spawn_amount: 24,
+    emission_shape: Point,
+    lifetime: (0.35, 0.3),
+    linear_speed: (440.0, 0.5),
+    direction: ((1.0, 0.0), 1.0),
+    linear_damp: (6.0, 0.2),
+    scale: (16.0, 0.0),
+    color_curve: (points: [
+        ((red: 1.0, green: 1.0, blue: 1.0, alpha: 1.0), 0.0, None),
+        ((red: 1.0, green: 1.0, blue: 1.0, alpha: 1.0), 0.75, None),
+        ((red: 1.0, green: 1.0, blue: 1.0, alpha: 0.0), 1.0, None),
+    ]),
+)

@@ -1,0 +1,20 @@
+#![enable(implicit_some)]
+// House hit: a light dusting of blue snow and ice that pops off the house in all directions and settles.
+// Look `Ice` (12 px) at 1:1; its frames shrink over each flake's life.
+(
+    spawn_rate: 0.001,
+    spawn_amount: 22,
+    emission_shape: Circle(52.0),
+    lifetime: (0.55, 0.35),
+    linear_speed: (200.0, 0.5),
+    direction: ((1.0, 0.0), 1.0),
+    linear_damp: (3.0, 0.2),
+    gravity_direction: ((0.0, -1.0), 0.0),
+    gravity_speed: (120.0, 0.3),
+    scale: (12.0, 0.0),
+    color_curve: (points: [
+        ((red: 1.0, green: 1.0, blue: 1.0, alpha: 1.0), 0.0, None),
+        ((red: 1.0, green: 1.0, blue: 1.0, alpha: 1.0), 0.7, None),
+        ((red: 1.0, green: 1.0, blue: 1.0, alpha: 0.0), 1.0, None),
+    ]),
+)

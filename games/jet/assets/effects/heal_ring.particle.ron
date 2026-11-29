@@ -1,0 +1,17 @@
+#![enable(implicit_some)]
+// Heal, layer 1 of 3: sparkles thrown out in a ring that slows and fades. Look `Heal` (20 px) at 1:1.
+(
+    spawn_rate: 0.001,
+    spawn_amount: 16,
+    emission_shape: Circle(8.0),
+    lifetime: (0.6, 0.1),
+    linear_speed: (520.0, 0.1),
+    direction: ((1.0, 0.0), 1.0),
+    linear_damp: (5.0, 0.0),
+    scale: (20.0, 0.0),
+    color_curve: (points: [
+        ((red: 1.0, green: 1.0, blue: 1.0, alpha: 1.0), 0.0, None),
+        ((red: 1.0, green: 1.0, blue: 1.0, alpha: 1.0), 0.5, None),
+        ((red: 1.0, green: 1.0, blue: 1.0, alpha: 0.0), 1.0, None),
+    ]),
+)
