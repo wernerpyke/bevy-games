@@ -51,29 +51,29 @@ More colours are added with the particles. Add a colour to this file first, then
 
 | File | Canvas | Frames | Layers | Tags |
 |---|---|---|---|---|
-| `player.aseprite` | 32 × 32 | 10 | `backdrop` (hidden), `art` | `Idle` 1–2 (500 ms), `Move` 3–6, `Trail` 7–10 |
+| `player.aseprite` | 32 × 32 | 12 | `backdrop` (hidden), `art` | `Idle` 1–2 (500 ms), `Move` 3–6, `Trail` 7–10, `Charged` 11–12 (62 ms, forward): a teal sparkle, the heal charge overlay (added by the user 2026-11-29) |
 | `spinner.aseprite` | 32 × 32 | 8 | `backdrop` (hidden), `art` | `Move` 1–4, `Die` 5–6 (grey), `Kill` 7–8 (red X) |
 | `house.aseprite` | 128 × 128 | 13 | `backdrop` (hidden), `house`, `over`, `over2`, `anim`, `damage` | `Idle` 1–4 (250 ms; named `Smoke`, with a separate `smoke` layer, until 2026-11-28), `Hurt` 5–6 (250 ms), `Heal` 7–8 (250 ms). `Damage_Level` 9–13 (250 ms): the damage gauge, only on the `damage` layer (added by the user 2026-11-29). `Damage_1` 9–10, `Damage_2` 9–11 and `Damage_3` 9–13, all ping-pong: the gauge at each damage level, overlapping `Damage_Level` (added 2026-11-29; the user tunes them). `Hurt`, `Heal` and the gauge are not played yet (step 5). The chimney smoke and a small shift of the window change between frames. |
 | `trees.aseprite` | 64 × 64 | 5 | `backdrop` (hidden), `art` | None. Each frame is one tree variant (2 × 2 cells), shown as a still frame, each picked as often. The game picks from every frame of the file (kit `RandomStaticFrame`), so a new frame is a new tree with no code change. The 5th tree was added by the user on 2026-11-28. Drawn by the user (2026-11-26, as `trees2.aseprite`); it replaced the Pyxel trees (32 × 32, 8 variants) on 2026-11-28. |
 | `shockwave.aseprite` | 96 × 32 | 4 | `backdrop` (hidden), `art` | `Wave` 1–4 |
-| `particles.aseprite` | 32 × 32 | 3 | `backdrop` (hidden), `art` | `Blood` 1, `Debris` 2, `Heal` 3: empty frames, created 2026-11-28 for the user to draw (see "Tags to draw for step 5"). One cell, like Long Way's particle file; the kit crops each look to its visible pixels. Frame durations are not used: the effect file spreads the frames over a particle's life. |
+| `particles.aseprite` | 32 × 32 | 3 | `backdrop` (hidden), `art` | `Blood` 1, `Debris` 2, `Heal` 3: one frame each, drawn by the user (2026-11-29), 23 to 26 px across. The particle size on screen is set in the effect files, so a look can be drawn larger than it is shown. One cell, like Long Way's particle file; the kit crops each look to its visible pixels. Frame durations are not used: the effect file spreads the frames over a particle's life. |
 
 Tag use in the game (from `SPEC.md`):
 
-- `player`: `Idle` while still (not rotated). `Move` plays once on a start or a turn, rotated, and holds its last frame. `Trail` loops on a separate sprite one cell behind the player.
+- `player`: `Idle` while still (not rotated). `Move` plays once on a start or a turn, rotated, and holds its last frame. `Trail` loops on a separate sprite one cell behind the player. `Charged` loops on a second sprite over the player while the heal charge lasts; it turns with the player (step 5).
 - `spinner`: `Move` loops while walking (not rotated). `Die` plays once when the player kills it. `Kill` plays once when it hits the house.
 - `house`: `Idle` loops. `Hurt` and `Heal`: to be played once on a hit and a heal (step 5). `Damage_<n>`: loops on a second sprite over the house while the damage is n (1 to 3); none at 0 (step 5).
 - `shockwave`: `Wave` loops one cell ahead of the moving player, rotated.
 
 ## Tags to draw for step 5
 
-Agreed with the user on 2026-11-28 (`adr-jt19`: colour states are drawn, not recoloured). The user draws them; the code plays these names. Move a row up to "Files" when it is drawn.
+All drawn by 2026-11-29. Agreed with the user on 2026-11-28 (`adr-jt19`: colour states are drawn, not recoloured). The user draws them; the code plays these names. Move a row up to "Files" when it is drawn.
 
 | File | Tag | When it plays |
 |---|---|---|
 | `house.aseprite` | Done (2026-11-29) | The damage gauge replaced `Idle1` to `Idle3`: `Damage_1` to `Damage_3` are drawn and tagged, see "Files". `Hurt` and `Heal` stay one tag each. |
-| `player.aseprite` | `IdleCharged`, `MoveCharged` | In place of `Idle` and `Move` while the heal charge lasts (2 s after a kill; the brief makes the player teal). The same frame counts as `Idle` and `Move` are best, so a switch in the middle of `Move` can keep its frame. The trail and the shockwave do not change. |
-| `particles.aseprite` (created empty) | `Blood`, `Debris`, `Heal` | Particle looks (kit `FxLooks`): the burst when a Spinner dies, the burst at the house on a hit, the sparkle on the house and the player on a heal. The frames of a tag are a particle's life. Small and square: Enoki draws every particle as a square. |
+| `player.aseprite` | Done (2026-11-29) | `Charged` (an overlay, like the house gauge) replaced `IdleCharged` and `MoveCharged`, see "Files". |
+| `particles.aseprite` | Done (2026-11-29) | `Blood`, `Debris` and `Heal` are drawn, one frame each, see "Files". |
 
 ## Where the files came from
 

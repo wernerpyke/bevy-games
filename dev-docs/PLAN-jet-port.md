@@ -4,7 +4,7 @@ Port the Pyxel game Jet into a new workspace game, `games/jet/`. This is not a 1
 
 Source brief: `~/Dark/pyxel/games/jet/BRIEF-port.md` (outside this repo). Step 0 copies its rules into `games/jet/docs/SPEC.md`, so the game docs do not depend on the Pyxel repo.
 
-## Status (2026-11-28): resume here
+## Status (2026-11-29): resume here
 
 **Steps 0 to 4 and 4b are done, play tested, committed and pushed** (`main`). Since step 4 (2026-11-28):
 
@@ -12,13 +12,14 @@ Source brief: `~/Dark/pyxel/games/jet/BRIEF-port.md` (outside this repo). Step 0
 - `cc14c6c`: step 4b, the game gives the map cell size and map files have no `cell:` line (`adr-x64`).
 - `5231ccb`: the house tag is `Idle` (the user renamed `Smoke` and merged the smoke layer).
 - `1c58013`: black line art on snow, ground `#F4F8FB` (palette index 14), every backdrop the snow colour (`adr-jt5` updated).
-- The palette has 21 colours: indexes 15 to 20 are dark woods, dark leaf greens and ices for shading (`art-tags.md`).
+- The palette has 26 colours (`art-tags.md`): indexes 15 to 20 for shading, 21 to 25 added by the user.
+- `3da5980`: the forest picks any frame of `trees.aseprite` (kit `RandomStaticFrame`, no tree count in code). `31208bc`: `adr-jt19`, colour feedback is drawn in the art; empty `particles.aseprite`. `ce1a7b9`: the house damage gauge (`Damage_1` to `Damage_3`). The next commit: the `Charged` overlay and the drawn particles.
 
 **The user is shading the sprites by hand for a more 3D look, a little at a time** (`art-tags.md`, "Common rules"). Do not redraw or recolour a sprite. When a file changes, update `art-tags.md` and check its tags against the code (the house tag rename broke the game once).
 
-**Next: step 5 (combat, house and particles). Start by asking Q5.** Q9 is answered: the user draws the colour states as tags (`adr-jt19`). Agree the tag names with the user and list them in `art-tags.md` before the code plays them.
+**Next: step 5 (combat, house and particles), in a fresh session. Start by asking Q5 (attack zone) and the child sprite draw order question (step 5 below).** Q9 is answered: the user draws the colour states as tags (`adr-jt19`). Agree the tag names with the user and list them in `art-tags.md` before the code plays them.
 
-**Settled 2026-11-29: the house damage is a gauge overlay** (`adr-jt19`). The user added a `damage` layer and the ping-pong tags `Damage_1` to `Damage_3` to `house.aseprite`. A throwaway test (a child sprite of the house looping `Damage_3`) showed it lines up with the house and animates; the user accepted it as the mechanism for step 5, and the test code was removed. Still to draw for step 5: `IdleCharged` and `MoveCharged` in `player.aseprite`, and `Blood`, `Debris`, `Heal` in `particles.aseprite` (`art-tags.md`, "Tags to draw for step 5").
+**Settled 2026-11-29: the house damage is a gauge overlay** (`adr-jt19`). The user added a `damage` layer and the ping-pong tags `Damage_1` to `Damage_3` to `house.aseprite`. A throwaway test (a child sprite of the house looping `Damage_3`) showed it lines up with the house and animates; the user accepted it as the mechanism for step 5, and the test code was removed. The heal charge uses the same technique: the user drew `Charged` (frames 11–12, a looping teal sparkle) in `player.aseprite`, played on a child sprite while charged (replaces `IdleCharged` and `MoveCharged`). **All art for step 5 is drawn** (2026-11-29): the gauge, the `Charged` overlay, and `Blood`, `Debris`, `Heal` in `particles.aseprite` (one frame each; `art-tags.md`).
 
 | Step | Commit | What exists |
 |---|---|---|
@@ -88,7 +89,7 @@ These define the feel. Keep them unless the user changes them:
 - Running into a wall stops the player and clears the held direction. A key held from before does not start movement.
 - The moving player is the weapon. The shockwave sprite in front of the player shows the attack zone. A player standing still kills nothing.
 - Enemies cannot hurt the player. Player and enemies pass through each other.
-- A kill gives a heal charge for 2 s (teal charged tags, drawn by the user, `adr-jt19`). Running into the house while charged heals one damage level, if the house is damaged.
+- A kill gives a heal charge for 2 s (a `Charged` overlay drawn by the user, `adr-jt19`). Running into the house while charged heals one damage level, if the house is damaged.
 - The difficulty curve of brief section 9 (group size, spawn gap range, level-up every 10 s), in game time, so pause stops it.
 
 ## Open questions (ask at the step named)
@@ -194,7 +195,7 @@ Every game uses one cell size for all its maps, and sets it in code. The `cell:`
 - Attack zone (Q5): a `HitBox` ahead of the moving player, taken from a `PlayerStats` resource, so a power-up can change it later. Every live enemy in it dies. Test the zone for all four directions, a still player (no kill), and a dead enemy (skipped).
 - `house.rs`: damage = hits − heals, 0 to 3, then destroyed at 4 (`HouseDestroyed` message). A gauge overlay: a child sprite of `house.aseprite` above the house plays `Damage_<n>`, hidden at 0 (`adr-jt19`, changed 2026-11-29). The house plays `Hurt` once on a hit and `Heal` once on a heal, then `Idle`. Check in a screenshot that the `damage` layer's opacity comes through. A pulse of 1.0 → 1.2 → 1.0 over 0.1 s about the centre.
 - Draw order of child sprites: the gauge must draw just above the house. The test used a bare local z (0.01), which breaks `adr-x9` (z numbers only in `layers.rs`). The player's trail and shockwave already share the player's z, so their order is not fixed either. Read `draw-order.md` and the symptom index, then ask: a kit way to put a child sprite just above (or below) its parent, or a Jet constant in a game layers file.
-- Heal charge: a kill sets it to 2 s, and each kill resets the time. The player shows its charged tags while charged (`adr-jt19`). Blocked by the house while charged and the house is damaged: heal one level, use the charge, pulse. Not damaged: keep the charge. Unit tests for these rules.
+- Heal charge: a kill sets it to 2 s, and each kill resets the time. A child sprite of `player.aseprite` loops `Charged` over the player while charged, and is removed when the charge ends (`adr-jt19`); same draw order question as the gauge. Blocked by the house while charged and the house is damaged: heal one level, use the charge, pulse. Not damaged: keep the charge. Unit tests for these rules.
 - Particles with `game_kit::fx` (`particles.md`): a blood burst on a kill (it replaces the Pyxel pixel splatter), a burst at the house on damage, a heal effect on the house and on the player. Effect files in `assets/effects/`, particle sprites from `.aseprite` tags through `FxLooks`. The user tunes the look.
 - Check: scripted runs of a kill, a house hit, a heal, and a heal with no damage.
 

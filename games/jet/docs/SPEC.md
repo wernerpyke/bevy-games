@@ -69,7 +69,7 @@ Collision tests one point, as in the original: the middle of the leading edge, o
 - Idle: one frame, not rotated.
 - Start moving or change direction: the move animation plays once at 16 fps, rotated to the direction, and holds its last frame. A trail one cell behind and a shockwave one cell ahead (3 cells wide, across the direction) loop their frames, move with the player and turn with it. Stop: the trail and the shockwave go, and the idle frame shows.
 - Art faces up. Right is 90° clockwise, down 180°, left 270° clockwise, about the sprite's centre.
-- Heal charged: the player shows its charged tags, drawn teal-green by the user (`adr-jt19`).
+- Heal charged: a second sprite over the player loops the `Charged` tag (a teal sparkle drawn by the user) while the charge lasts, and goes when it ends (`adr-jt19`).
 
 ## 5. World and map
 
