@@ -40,14 +40,14 @@ Every file in `games/jet/assets/art/` (`adr-jt5`, `adr-jt13`). The `.aseprite` f
 | 19 | `#C4DDE9` | Ice: light |
 | 20 | `#5F8FA8` | Ice: deep |
 | 21 | `#EF0000` | Added by the user (2026-11-28), used in `house` |
-| 22 | `#F75200` | Added by the user, used in `house` |
+| 22 | `#F75200` | Added by the user, used in `house` and the body of slime `Move_Damaged` |
 | 23 | `#2F63F8` | Added by the user, used in `house` |
 | 24 | `#FFFFFF` | Added by the user, used in `house` |
 | 25 | `#0E36B3` | Added by the user, used in `shockwave` |
 | 26 | `#4AEB97` | Slime: body (added 2026-11-30 from the user's `slime`) |
 | 27 | `#00964D` | Slime: dark spots |
 | 28 | `#44FF77` | Slime: light inner area and highlight (`#00FF81` merged into it on 2026-11-30, too close to keep) |
-| 29 | `#FF7D00` | Slime: orange (added by the user 2026-11-30; drawn as `#FF9B00`, changed to `#FF7D00`) |
+| 29 | `#FF7D00` | Slime: orange, the inner area of `Move_Damaged` (added by the user 2026-11-30; drawn as `#FF9B00`, changed to `#FF7D00`) |
 
 More colours are added with the particles. Add a colour to this file first, then use it.
 
@@ -63,7 +63,7 @@ More colours are added with the particles. Add a colour to this file first, then
 | `shockwave.aseprite` | 96 × 32 | 4 | `backdrop` (hidden), `art` | `Wave` 1–4 |
 | `particles.aseprite` | 32 × 32 | 9 | `backdrop` (hidden), `art` | Drawn by Claude on 2026-11-29 at the user's request, in 4 × 4 blocks (`draw_grids.lua`); accepted by the user and made the real file (it replaced the user's one-frame scatter of dots: `Blood`, `Debris`, `Heal`). `Blood` 1–3 (a shaded red drop that shrinks), `Ice` 4–6 (a blue flake with a light centre that shrinks; replaced `Debris` for the house hit), `Heal` 7–9 (a teal sparkle with a white centre that shrinks). One shape per frame: the emitters make the scatter. The user may redraw or replace it. |
 | `hud.aseprite` | 48 × 48 | 2 | `backdrop` (hidden), `art` | `Clock` 1, `Skull` 2: the HUD icons for the survival time and the kill count (step 6). Made empty on 2026-11-29 with `new_sprite.lua` for the user to draw. Drawn by the user on 2026-11-29 (black line art: a clock face and a skull). 48 px fits the 56 px HUD bar with a 4 px margin. |
-| `slime.aseprite` | 64 × 64 | 28 | `backdrop` (hidden), `art` | `Move` 1–10, `Move_Damaged` 11–20, `Die` 21–24, `Kill` 25–28 (all 100 ms, forward). A second enemy kind, 2 × 2 cells, HP 2 (step 8 `EnemyKind`). Drawn by the user on 2026-11-30. The art sits on the bottom row (feet y 63). `Move_Damaged` is a copy of `Move` for now, for the user to redraw as the damaged look. A stray green (`#37D882`, 19 px) was merged into the body green, and the highlight `#00FF81` into the light inner green. `Die` and `Kill` drawn by the user on 2026-11-30. |
+| `slime.aseprite` | 64 × 64 | 28 | `backdrop` (hidden), `art` | `Move` 1–10, `Move_Damaged` 11–20, `Die` 21–24, `Kill` 25–28 (all 100 ms, forward). A second enemy kind, 2 × 2 cells, HP 2 (step 8 `EnemyKind`). Drawn by the user on 2026-11-30. The art sits on the bottom row (feet y 63). `Move_Damaged` has the shapes of `Move`, recoloured by the user: body `#F75200` (22), inner area and highlight `#FF7D00` (29), dark spots stay green `#00964D` (27). A stray green (`#37D882`, 19 px) was merged into the body green, and the highlight `#00FF81` into the light inner green. `Die` and `Kill` drawn by the user on 2026-11-30. |
 | `diamond.aseprite` | 32 × 32 | 1 | `backdrop` (hidden), `art` | None yet. A pickup (step 8 `PickupKind`). Made empty on 2026-11-30 with `new_sprite.lua` for the user to draw. |
 | `power_shockwave.aseprite` | 32 × 32 | 1 | `backdrop` (hidden), `art` | None yet. The shockwave power-up (step 8 `PowerUp`; a larger shockwave). Made empty on 2026-11-30 with `new_sprite.lua` for the user to draw. Not the same file as `shockwave.aseprite` (the attack wave). |
 
