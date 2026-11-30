@@ -12,7 +12,8 @@ Source brief: `~/Dark/pyxel/games/jet/BRIEF-port.md` (outside this repo). Step 0
 - `cc14c6c`: step 4b, the game gives the map cell size and map files have no `cell:` line (`adr-x64`).
 - `5231ccb`: the house tag is `Idle` (the user renamed `Smoke` and merged the smoke layer).
 - `1c58013`: black line art on snow, ground `#F4F8FB` (palette index 14), every backdrop the snow colour (`adr-jt5` updated).
-- The palette has 26 colours (`art-tags.md`): indexes 15 to 20 for shading, 21 to 25 added by the user.
+- The palette has 30 colours (`art-tags.md`): indexes 15 to 20 for shading, 21 to 25 added by the user, 26 to 28 the slime greens, 29 the slime orange (2026-11-30).
+- New art for step 8 (2026-11-30): `slime.aseprite` (64 × 64, HP 2: `Move`, then `Move_Damaged` after the first hit, `Die` on the second, `Kill` at the house), `diamond.aseprite` (pickup, empty), `power_shockwave.aseprite` (power-up, empty).
 - `3da5980`: the forest picks any frame of `trees.aseprite` (kit `RandomStaticFrame`, no tree count in code). `31208bc`: `adr-jt19`, colour feedback is drawn in the art; empty `particles.aseprite`. `ce1a7b9`: the house damage gauge (`Damage_1` to `Damage_3`). The next commit: the `Charged` overlay and the drawn particles.
 
 **The user is shading the sprites by hand for a more 3D look, a little at a time** (`art-tags.md`, "Common rules"). Do not redraw or recolour a sprite. When a file changes, update `art-tags.md` and check its tags against the code (the house tag rename broke the game once).
