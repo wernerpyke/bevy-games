@@ -59,7 +59,6 @@ impl HouseDamage {
         self.damage
     }
 
-    #[cfg(test)]
     pub fn new(damage: u8, max_hp: u8) -> Self {
         HouseDamage { damage, max_hp }
     }
@@ -267,6 +266,11 @@ fn pulse(
     }
 }
 
+/// The cells of the blocked area of a house whose footprint has its bottom left cell at `anchor`.
+pub fn solid_cells(anchor: IVec2) -> impl Iterator<Item = IVec2> {
+    (0..SOLID_ROWS).flat_map(move |y| (0..SIZE).map(move |x| anchor + IVec2::new(x, y)))
+}
+
 /// The blocked area of a house whose footprint has its bottom left cell at `anchor`.
 fn blocked_area(anchor: IVec2, cell_size: f32) -> Rect {
     let min = cell_corner(anchor, cell_size);
@@ -312,6 +316,12 @@ mod tests {
                 MAP_ORIGIN + Vec2::new(70.0, 50.0)
             )
         );
+        // The flow field's blocked cells are the same: columns 3 to 6, rows 2 to 4.
+        let cells: Vec<IVec2> = solid_cells(IVec2::new(3, 2)).collect();
+        let expected: Vec<IVec2> = (2..5)
+            .flat_map(|y| (3..7).map(move |x| IVec2::new(x, y)))
+            .collect();
+        assert_eq!(cells, expected);
     }
 
     #[test]

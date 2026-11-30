@@ -19,9 +19,11 @@ Source brief: `~/Dark/pyxel/games/jet/BRIEF-port.md` (outside this repo). Step 0
 
 **Step 5 is done and committed (2026-11-29, `48974b4`), then the particles were made more spectacular after play testing: layered effects at 1:1 pixel size, a light ice dusting for the house hit, and new particle frames drawn by Claude and accepted by the user (`particles.aseprite`, `Blood`, `Ice`, `Heal`).** Kit `DrawNextToParent` (`adr-x65`) committed in `cbe15bd`. Jet: `combat.rs` (attack zone swept over the frame, `adr-jt20`; kills; `Kills`; heal charge and `Charged` overlay), `house.rs` (`HouseDamage`, gauge, `Hurt`/`Heal`, pulse, `HouseDestroyed` sent once, nothing else happens yet: game over is step 6), `effects.rs` and `assets/effects/*.particle.ron` (first values; the user tunes them), `PlayerStats` and `Travel` in `player.rs`. Scripted runs seen: a kill (blood, overlay), a hit (gauge 1), a heal (gauge gone, `Heal`, particles), a charged bump at an undamaged house (charge kept, ran out at 2.0 s), 4 hits (destroyed). Not seen: the pulse and the `Hurt` frames (too fast for a screenshot), the feel. **Next: step 6.** Q9 is answered: the user draws the colour states as tags (`adr-jt19`). Agree the tag names with the user and list them in `art-tags.md` before the code plays them.
 
-**Before step 7 (2026-11-30, not committed yet): house max HP and a ten-level gauge** (`adr-jt21`). The gauge is its own file, `house_damage.aseprite` (`Damage_1` to `Damage_10`, the `outline` layer), split out of `house.aseprite`. `HouseDamage` has `damage` and `max_hp` (3 at the start); the house is destroyed at 0 HP, so the 3rd hit now ends the game (was the 4th). The gauge plays the level nearest to damage ÷ max HP × 10. Seen in a scripted run: `Damage_3` after 1 hit, `Damage_7` after 2, game over on the 3rd. The rule stays as it is for now; step 8b revisits the indicator (the user may pick a different one).
+**Step 7 is done (2026-11-30), accepted by the user, not committed yet. Next: step 8 (extension points).** The Spinners move by a flow field with steering in Jet (`adr-jt22`, `swarm_field.rs`, `swarm.rs`); the kit `Mover`, `NavPlugin` and `MovementDebugPlugin` are removed from Jet. Details under step 7.
 
-**Step 6 is done, play tested by the user, committed and pushed (2026-11-29). Next: step 7 (swarm: flow field and spreading; ask Q8 before any kit change).** `hud.rs` (stopwatch `MM:SS.tt`, kills, icons at the left of the bar), `flow.rs` (kit `AppFlowPlugin` in `Playing`, `Escape` pause with "PAUSED", `GameplaySet`, game over with frozen game time and a screen, `Enter` restarts through the F1 reload path; `reset_counts` in the map `load` hook). Kit: script keys `enter` and `space`. Fonts DSEG7 and DSEG14 Classic Bold (OFL). Seen in scripted runs: the HUD, a kill counted, pause, game over after 4 hits, the screen 6 s later, the restart (time and kills at zero, new house). Two early runs gave all-black screenshots after game over; undisturbed runs did not, and the user had touched the window then. Not seen in the user's play test.
+**Before step 7 (2026-11-30, `8af24f4`): house max HP and a ten-level gauge** (`adr-jt21`). The gauge is its own file, `house_damage.aseprite` (`Damage_1` to `Damage_10`, the `outline` layer), split out of `house.aseprite`. `HouseDamage` has `damage` and `max_hp` (3 at the start); the house is destroyed at 0 HP, so the 3rd hit now ends the game (was the 4th). The gauge plays the level nearest to damage ÷ max HP × 10. Seen in a scripted run: `Damage_3` after 1 hit, `Damage_7` after 2, game over on the 3rd. The rule stays as it is for now; step 8b revisits the indicator (the user may pick a different one).
+
+**Step 6 is done, play tested by the user, committed and pushed (2026-11-29). ** `hud.rs` (stopwatch `MM:SS.tt`, kills, icons at the left of the bar), `flow.rs` (kit `AppFlowPlugin` in `Playing`, `Escape` pause with "PAUSED", `GameplaySet`, game over with frozen game time and a screen, `Enter` restarts through the F1 reload path; `reset_counts` in the map `load` hook). Kit: script keys `enter` and `space`. Fonts DSEG7 and DSEG14 Classic Bold (OFL). Seen in scripted runs: the HUD, a kill counted, pause, game over after 4 hits, the screen 6 s later, the restart (time and kills at zero, new house). Two early runs gave all-black screenshots after game over; undisturbed runs did not, and the user had touched the window then. Not seen in the user's play test.
 
 **Settled 2026-11-29: the house damage is a gauge overlay** (`adr-jt19`). The user added a `damage` layer and the ping-pong tags `Damage_1` to `Damage_3` to `house.aseprite`. A throwaway test (a child sprite of the house looping `Damage_3`) showed it lines up with the house and animates; the user accepted it as the mechanism for step 5, and the test code was removed. The heal charge uses the same technique: the user drew `Charged` (frames 11–12, a looping teal sparkle) in `player.aseprite`, played on a child sprite while charged (replaces `IdleCharged` and `MoveCharged`). **All art for step 5 is drawn** (2026-11-29): the gauge, the `Charged` overlay, and `Blood`, `Debris`, `Heal` in `particles.aseprite` (one frame each; `art-tags.md`).
 
@@ -33,7 +35,9 @@ Source brief: `~/Dark/pyxel/games/jet/BRIEF-port.md` (outside this repo). Step 0
 | 3 | `358fd77` | `input.rs` (key rules), `player.rs` (collision `adr-jt16`, confirmed), kit `screen_fx` (`CameraShake`, `CameraFollowSet`); the camera shakes on every block except the house (`adr-jt10`) |
 | 4 | `f52ff1f` | Kit spawner groups, places, `set_every`, `first_after_gap`, `CollisionWorld::is_blocked` (`adr-x63`); `enemy.rs` (Spinner, `RaidHouse`, hit on the target point, `adr-jt17`); `spawning.rs` (difficulty from the level number, `adr-jt18`); kit fix: `segment_hit` stops a line through a convex corner into a shape (Spinners had stalled at a corner contact and backed out) |
 | 5 | `48974b4`, `245f321` | `combat.rs`, `house.rs` damage gauge, heal charge, `effects.rs` and layered particles (`adr-jt20`); kit `DrawNextToParent` (`cbe15bd`, `adr-x65`) |
-| 6 | this commit | `hud.rs` (stopwatch, kills, `hud.aseprite` icons, DSEG fonts), `flow.rs` (pause, game over, restart); kit script keys `enter`, `space` |
+| 6 | `f38f372` | `hud.rs` (stopwatch, kills, `hud.aseprite` icons, DSEG fonts), `flow.rs` (pause, game over, restart); kit script keys `enter`, `space` |
+| 6b | `8af24f4` | House max HP, ten-level gauge in `house_damage.aseprite` (`adr-jt21`) |
+| 7 | this commit | `swarm_field.rs`, `swarm.rs` (flow field and steering, `adr-jt22`), `perf.rs` (`swarm`, `house_hp`, `JET_PERF`); kit `Mover`, `NavPlugin`, `MovementDebugPlugin` removed from Jet |
 
 What step 5 builds on (all in `games/jet/src/`):
 
@@ -41,7 +45,7 @@ What step 5 builds on (all in `games/jet/src/`):
 - `house.rs`: `House`, `HouseHit { by }` (only logged now: damage is step 5), `HousePlugin`.
 - `player.rs`: `Player`, `PlayerBlocked { by: House | Wall, direction, at }` (healing reads `by == House`), `Steering`, the shockwave child one cell ahead (`Attached` marker), `SPEED`. No `HitBox` yet: the attack zone is step 5.
 - Debug tools: script commands `level:<n>` and `spinner:<column>:<row>[:<target>]` (rows from the top, as on the F3 grid; targets 0 to 3 are left, right, below left, below right of the house); `JET_SEED=<n>` for repeatable runs; a Spinner still for 0.2 s logs `enemy: ... stuck at` with its cell, target and path (`report_stuck`). Filter the log with `LOG_FILTER="jet::|..."` on `rust.sh script`.
-- Known limits, left for step 7: a Spinner can overlap a tree sideways by up to half a cell (it uses the ungrown areas of `adr-jt16`); Spinners stack on each other.
+- Known limits of step 4, settled in step 7: Spinners no longer stack (separation). A Spinner can still overlap a tree sideways by up to half a cell (the ungrown areas of `adr-jt16`), but the lanes keep away from walls.
 - `target/` grows past 8 GB after a day of test rebuilds: run `./dev-scripts/rust.sh size` at the start and `prune` when it is over.
 
 ## Designer's intent (from the brief)
@@ -106,7 +110,7 @@ These define the feel. Keep them unless the user changes them:
 | Q5 | Answered 2026-11-29: a hit box 3 cells wide and 1 cell deep in front of the moving player, the size of the shockwave. `PlayerStats` has one scale number, and it scales only the width (of the hit box and the shockwave sprite), never the depth. | 5 |
 | Q6 | Answered: a Spinner hits the house when it arrives at its target point (`adr-jt17`). | 4 |
 | Q7 | Answered: the kit spawner is extended (`adr-x63`, `adr-jt18`). | 4 |
-| Q8 | Spreading and the flow field: add them to the kit (a kit change, so ask), or keep them in Jet first? | 7 |
+| Q8 | Answered 2026-11-30: spreading and any flow field stay in Jet first. They move to the kit only when a second game needs them. | 7 |
 | Q9 | Answered 2026-11-28: no tint and no palette swap. The user draws every colour state as frames and tags (`adr-jt19`). | 5 |
 | Q11 | Answered 2026-11-29 (play tested): `Escape` (kit default) pauses, `Enter` restarts. | 6 |
 
@@ -215,12 +219,65 @@ Every game uses one cell size for all its maps, and sets it in code. The `cell:`
 - `HouseDestroyed` → `AppState::GameOver`. A `state_root` screen shows "house destroyed" and the survival time. A key restarts: a full reset (enemies, house, timers, difficulty, player, HUD counts). Reuse the F1 reset path where it fits.
 - Check: a scripted run with a fast difficulty (a test seed or a script command) that reaches the game-over screen and restarts.
 
-### 7. Swarm: flow field and spreading (next)
+### 7. Swarm: flow field and spreading (done)
 
-- Measure first: frame time and path search queue with 50 and 200 Spinners on the kit `Mover`.
-- Explore a flow field: one search out from the house (or one per target point) on the nav grid, rebuilt when the collision world changes. Each Spinner reads its next step. Compare it with the `Mover` on cost and look.
-- Spreading: a light separation push between Spinners, so they do not stack. Check it with screenshots of a large swarm.
-- Ask Q8 before any kit change. If it goes into the kit: an extension doc, an ADR, tests in `game-kit`.
+**Measured 2026-11-30** (dev build, 60 fps vsync, player still): one path search 0.46 ms mean, 2.3 ms max. Kit `FollowSet` 1.4 ms mean at 200 Spinners, 2.4 ms at 1,000; 60 fps held in every run. The limit is the queue of 4 searches per frame: a new Spinner stands at the edge until its turn (0.8 s at 200, 4 s at 1,000). The look is the problem: single file on the same straight lines, piles at forest corners and at the targets. Tools kept (`perf.rs`): `swarm:<n>`, `house_hp:<n>`, and `JET_PERF=1` for a log once a second (`pathcost` was removed with the `Mover`). The user wants less rigid, more organic paths.
+
+Decided 2026-11-30: Spinners move by a flow field with steering, in Jet (Q8). The flow field alone is not organic (every Spinner takes a shortest path, so they share lanes); the organic look comes from the steering on top. The kit `Mover` stays selectable until the user has compared the two.
+
+**Done 2026-11-30: accepted by the user as it is. The old movement is removed from Jet (no `Mover`, `NavPlugin`, `MovementDebugPlugin`, `JET_MOVE` or `pathcost`); the Spinners' sets are Jet's `SwarmSet` (`raid_house` before it, `EnemySet` after it). `adr-jt22` written; SPEC section 6 and the game README updated.** First values accepted by the user; a Spinner that loses its way picks a random other target; values stay in code. `swarm_field.rs`, `swarm.rs`, `house::solid_cells`; 16 new tests, each seen to fail when its line is broken. Changes from the design found while building: the wall lift is per axis (a blocked side is `WALL_LIFT` above the higher of the cell and the opposite side; the first version leaned about 40° off the way next to a border); feet exactly on a cell line (pushed against a wall or the map edge) read the free cell beside it (`distance_at`); feet stay 1 px inside the map (`EDGE_MARGIN`), because on the edge itself a Spinner slid past the end of a side-forest wall into the forest. Measured (dev build, `--debug`): `FollowSet` 0.22 ms at 50, 0.5 ms at 200, 1.4 ms at 1,000; no Spinner waits; CPU update 3.3 ms at 1,000 (11 ms with the `Mover`, most of it probably the kit F3 path view, which flow-field Spinners do not use). `perf.rs` spikes of 13 to 24 ms in the `FollowSet` window during house hits are not `steer` (timed alone: under 1.5 ms); they are other systems in the window, probably the hit effects. `house_hp` stops at 255, so a 1,000 swarm ends the game. Seen in screenshots: loose groups and curved streams, no single file; brief pauses in the bottom field corners, which clear. Not seen: motion and feel.
+
+#### Design (agree with the user before coding)
+
+**The field** (`swarm_field.rs`, plain Rust, no Bevy systems):
+
+- One grid cell per map cell (32 px, 60 × 32). Built from Jet's own data, not from the kit `NavGrid` (its links are private, and reading them would be a kit change): blocked = the forest `CellGrid` plus the house's 3 solid rows. These are the same cells the collision world blocks, so the field and collision agree.
+- One distance field per house target (4 fields, 4 × 1,920 cells), so `RaidHouse` keeps its target choice and the swarm still arrives on all four sides.
+- Dijkstra out from the target cell. 8 neighbours, cost 1 straight and √2 diagonal, no diagonal step past a blocked corner.
+- Clearance cost: a free cell next to a blocked cell costs extra (first value +0.5). Lanes then run through the middle of gaps, away from tree corners, where Spinners pile up now.
+- A blocked cell takes a value higher than its free neighbours, so the slope near a wall points away from it.
+- Direction at a point: the downhill slope of the distance, blended bilinearly between the four nearest cell centres. It changes smoothly across a cell; no grid zig-zag.
+- A cell that cannot reach the target has no value. A Spinner there gets "unreachable" (below).
+- Rebuilt at map load (the `load` hook) and on `CellAreaChanged` (the dynamic forest of step 8). A rebuild costs well under 1 ms.
+
+**The steering** (`swarm.rs`, a Jet component `Swarmer` on each Spinner, replaces `Mover`):
+
+Each frame, for each live, not `Stunned` Spinner, the wanted direction is the sum of:
+
+| Term | What it does | First value |
+|---|---|---|
+| Field | Downhill direction of its target's field | weight 1.0 |
+| Wander | A slow random drift per Spinner: an angle that drifts at random, so each Spinner weaves its own way | weight 0.5, changes over about 1 to 2 s |
+| Separation | A push away from each Spinner nearer than a radius, stronger when closer. Neighbours from a bucket grid of one cell, so 1,000 Spinners stay cheap. | radius 0.8 cell, weight 1.0 |
+
+- **Turn rate**: the heading turns towards the wanted direction by at most a set angle per second, so the paths curve. First value 6 rad/s (turn radius about 20 px at 120 px/s).
+- **Speed**: `EnemyKind::speed`, unchanged (option C, speed differences, is not in this step).
+- **Collision**: the step goes through the kit `move_feet` (with `SlideAssist`) and is kept inside the map, as the `Mover` does. Steering never pushes a Spinner into a tree.
+- **Arrival**: within 2 cells of its target point, wander and separation fade to zero and the Spinner steers straight at the point. Arrived at 2 px, as now. `hit_house` is unchanged (`adr-jt17`).
+- **Stuck**: the Spinner's field value has not dropped for 0.5 s → wander and separation are off for 1 s, and it follows the field only. It never freezes (brief issues 2 and 3). `report_stuck` logs it, as now.
+- **Unreachable**: no field value at the Spinner's cell, or its target cut off → `RaidHouse` picks another target, as now. No target reachable → it stands and logs once.
+- **State for the other systems**: the steering writes the kit `MoveState` (`walking`, `facing`, `arrived`, `unreachable`), so `hit_house`, `raid_house` and combat do not change. Kills keep using `Dead` and `Stunned`.
+- **Order**: the steering runs in the kit `FollowSet`, so `EnemySet` and the kill order stay as they are.
+- **Values**: in one `const` table at the top of `swarm.rs`. They move to a hot-reloaded `.ron` file only if the user wants to tune them while the game runs (ask).
+
+**Switch for the comparison**: `JET_MOVE=kit` spawns Spinners with the kit `Mover` as now; the default is the flow field. Removed 2026-11-30, when the user chose the flow field.
+
+**Debug view** (with the F3 grid, `DebugSettings::show_grid`): a short line sprite per free cell, pointing downhill, for one target field; the script command `field:<target>` picks the target (0 by default). Sprites on a layer from `layers.rs`, not gizmos. The kit F3 path lines do not show for flow-field Spinners.
+
+**Tests** (inline in `swarm_field.rs` and `swarm.rs`, plain functions; vary the grids):
+
+- Field: distances on an open grid, around a wall, no diagonal past a corner, the clearance cost, an unreachable pocket, blocked cells above their neighbours.
+- Direction: points downhill at a cell centre, blends between cells, points away from a wall.
+- Steering: the turn rate limit (both turning directions), separation (direction, zero beyond the radius, two Spinners on the same point get a push, not NaN), the fade near the target, the stuck rule (starts at 0.5 s, ends after 1 s).
+
+**Checks**:
+
+- `perf.rs` runs at 50, 200 and 1,000 Spinners, compared with the measurement above: `FollowSet` time, and no Spinner waiting at the edge.
+- Screenshots of 200 Spinners with `--debug`: lanes through the middle of gaps, no single file, no stacks. Motion and feel are not visible in screenshots: the user's play test, with `JET_MOVE=kit` for comparison.
+- The known limits of step 4 (a Spinner overlaps a tree sideways by up to half a cell; Spinners stack): say whether each one is gone.
+- After the user accepts it: an ADR `adr-jt22` (flow field with steering in Jet, and why), and the SPEC section 6 updated.
+
+Open points for the user: the first values in the table; whether a Spinner that loses its way may switch to the nearest target instead of a random one; a `.ron` file for tuning.
 
 ### 8. Extension points (stubs)
 

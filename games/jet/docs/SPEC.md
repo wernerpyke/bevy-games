@@ -1,6 +1,6 @@
 # Jet: specification
 
-Status: draft (2026-11-26). The port from Pyxel is in progress: the map, the house, the forest, the player, the Spinners and the spawning are built. The combat (kills, house damage, the heal charge, particles) is built; the HUD, pause and game over are built. Decisions: `adr.md`.
+Status: draft (2026-11-26). The port from Pyxel is in progress: the map, the house, the forest, the player, the Spinners and the spawning are built. The combat (kills, house damage, the heal charge, particles) is built; the HUD, pause and game over are built; the Spinners move by a flow field with steering (`adr-jt22`). Decisions: `adr.md`.
 
 Source: the Pyxel game Jet and its port brief, `~/Dark/pyxel/games/jet/BRIEF-port.md` (outside this repo). This file copies the rules of the brief that the port keeps, converted to the new cell size, and the changes the user decided. Where this file and the brief differ, this file wins.
 
@@ -101,15 +101,15 @@ One kind now: the **Spinner**. More kinds come later (section 12).
 
 - Each spawn puts a group of Spinners on the map. Each Spinner starts on a random free cell of a random field edge: the top row, the bottom row, or the field column next to the left or right forest (equal chance per edge). The kit spawner picks the cell and skips forest cells (`adr-jt18`, `adr-x63`).
 - Each Spinner picks one of four target points next to the house at random. Relative to the house's top-left cell (x right, y down): left side (−1, +1), right side (+4, +1), below left (0, +4), below right (+3, +4). The brief has (+4, +4) for below right, which touches the house only at a corner; the port uses the cell under the bottom right cell, so every target touches a wall (`adr-jt17`). The feet go at the bottom middle of the target cell, so the sprite fills the cell.
-- When it arrives at its target point it hits the house (`adr-jt17`). When the path finding finds no way to its target, it picks another of the four.
+- When it arrives at its target point it hits the house (`adr-jt17`). When its flow field has no way from where it stands, it picks another of the four at random.
 
 ### Movement
 
 | Item | Value |
 |---|---|
 | Speed | 3.75 cells/s, 120 px/s (`adr-jt4`). The player is 8 times faster. |
-| Path | Path finding around trees and the house (`adr-jt7`). The same speed in every direction. A blocked Spinner finds a new path and never freezes. |
-| Collisions | Trees, the house and the field edge, with the kit feet point (the bottom middle of the sprite) against the same ungrown blocked areas as the player (`adr-jt16`), so a Spinner can overlap a tree sideways by up to half a cell. Spinners pass through the player and through each other. Spreading (not stacking) is wanted (`adr-jt7`). |
+| Path | A flow field per target point, with steering (`adr-jt7`, `adr-jt22`): the field direction, a slow wander of its own and a push away from close Spinners, turned at a limited rate (6 rad/s), so the paths curve and the swarm spreads out. Lanes run through the middle of gaps, away from tree corners. Within 2 cells of its target the wander and the push fade out, and within 1 cell it steers straight at the point. The same speed in every direction. A Spinner whose field distance has not dropped for 0.5 s follows the field alone for 1 s; it never freezes. Values: the table at the top of `src/swarm.rs`. |
+| Collisions | Trees, the house and the field edge, with the kit feet point (the bottom middle of the sprite) against the same ungrown blocked areas as the player (`adr-jt16`), so a Spinner can overlap a tree sideways by up to half a cell. The feet stay 1 px inside the map. Spinners pass through the player. Spinners push each other apart within 0.8 cell, so they do not stack (`adr-jt22`). |
 | Animation | A 4-frame spin, looped at 16 fps, while moving. The same frames in every direction, not rotated. |
 
 ### Events
@@ -212,6 +212,6 @@ Asked at their plan step (`dev-docs/PLAN-jet-port.md`):
 - Q5: the attack zone size, and how a power-up changes it. Answered: 3 × 1 cells, one width scale (`adr-jt20`).
 - Q6: when a Spinner counts as hitting the house. Answered: when it arrives at its target point (`adr-jt17`).
 - Q7: spawning with the kit spawner (extended) or a Jet director. Answered: the kit spawner, extended (`adr-jt18`, `adr-x63`).
-- Q8: the flow field and spreading: in the kit or in Jet first.
+- Q8: the flow field and spreading: in the kit or in Jet first. Answered: in Jet (`adr-jt22`).
 - Q9: answered, colour feedback is drawn in the art (`adr-jt19`).
 - Q11: the pause key and the restart key. Answered (play tested): `Escape` (the kit default) and `Enter`.

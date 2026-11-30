@@ -8,8 +8,11 @@ mod house;
 mod hud;
 mod input;
 mod map;
+mod perf;
 mod player;
 mod spawning;
+mod swarm;
+mod swarm_field;
 
 use bevy::prelude::*;
 use bevy_aseprite_ultra::AsepriteUltraPlugin;
@@ -61,13 +64,16 @@ fn main() {
             game_kit::screen_fx::ScreenFxPlugin,
             game_kit::script::ScriptPlugin {
                 env_prefix: "JET",
-                game_commands: &[spawning::LEVEL_COMMAND, spawning::SPINNER_COMMAND],
+                game_commands: &[
+                    spawning::LEVEL_COMMAND,
+                    spawning::SPINNER_COMMAND,
+                    perf::SWARM_COMMAND,
+                    perf::HOUSE_HP_COMMAND,
+                    swarm::FIELD_COMMAND,
+                ],
             },
         ))
         .add_plugins((
-            game_kit::nav::NavPlugin { step: 8.0 },
-            game_kit::movement::MovementPlugin::default(),
-            game_kit::movement_debug::MovementDebugPlugin,
             game_kit::rng::RngPlugin { env_prefix: "JET" },
             game_kit::spawner::SpawnerPlugin,
             game_kit::fx::FxPlugin,
@@ -83,6 +89,8 @@ fn main() {
             effects::EffectsPlugin,
             flow::FlowPlugin,
             hud::HudPlugin,
+            perf::PerfPlugin,
+            swarm::SwarmPlugin,
         ))
         .run();
 }

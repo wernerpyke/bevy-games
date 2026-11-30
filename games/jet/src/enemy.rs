@@ -1,5 +1,6 @@
 //! Enemies: they come in from the field edges and raid the house (`SPEC.md` section 6). One kind now, the Spinner.
-//! The kit spawner places them (`spawning.rs`), the kit `Mover` walks them around trees, and the Jet strategy
+//! The kit spawner places them (`spawning.rs`), a flow field with steering walks them around trees (`swarm.rs`,
+//! `adr-jt22`), and the Jet strategy
 //! `RaidHouse` picks their goal. A Spinner hits the house when it arrives at its target point next to the house
 //! (`adr-jt17`).
 
@@ -8,13 +9,14 @@ use bevy_aseprite_ultra::prelude::{AnimationEvents, AnimationRepeat, AseAnimatio
 use game_kit::animation::tag_sprite;
 use game_kit::depth::DepthSort;
 use game_kit::hitbox::HitBox;
-use game_kit::movement::{FollowSet, MoveGoal, MoveState, Mover, StrategySet, Stunned};
+use game_kit::movement::{MoveGoal, MoveState, Stunned};
 use game_kit::rng::GameRng;
 use game_kit::spawner::{SpawnRequest, SpawnedBy};
 
 use crate::camera::CELL_SIZE;
 use crate::house::HouseHit;
 use crate::map::{HouseCell, cell_corner};
+use crate::swarm::{SwarmSet, Swarmer};
 
 const MOVE: &str = "Move";
 const KILL: &str = "Kill";
@@ -79,14 +81,14 @@ pub struct EnemyPlugin;
 impl Plugin for EnemyPlugin {
     fn build(&self, app: &mut App) {
         app.add_systems(Update, spawn_enemies)
-            .add_systems(Update, raid_house.in_set(StrategySet))
+            .add_systems(Update, raid_house.before(SwarmSet))
             .add_systems(
                 Update,
                 (hit_house, remove_finished, report_stuck)
                     .chain()
                     .in_set(EnemySet),
             )
-            .configure_sets(Update, EnemySet.after(FollowSet));
+            .configure_sets(Update, EnemySet.after(SwarmSet));
     }
 }
 
@@ -128,11 +130,11 @@ fn spawn_enemies(
             Enemy,
             kind,
             SpawnedBy(request.spawner),
-            Mover::new(kind.speed()),
             kind.hit_box(),
             RaidHouse { target },
             DepthSort { feet_offset: half },
             Transform::from_translation((request.position + Vec2::new(0.0, half)).extend(0.0)),
+            Swarmer::new(kind.speed(), &mut rng),
             tag_sprite(&server, kind.art(), MOVE),
         ));
         debug!(
@@ -196,11 +198,10 @@ type Watched = (
     &'static RaidHouse,
     &'static MoveState,
     &'static MoveGoal,
-    &'static game_kit::movement::PathFollower,
 );
 
 /// Debug aid: logs a live enemy that has not moved for `STUCK_SECONDS`, once per stop, with its map cell (column,
-/// row from the top), target, mover state and path.
+/// row from the top), target and movement state.
 fn report_stuck(
     time: Res<Time>,
     map: Option<Res<crate::map::CurrentMap>>,
@@ -211,7 +212,7 @@ fn report_stuck(
         return;
     };
     still.retain(|entity, _| enemies.contains(*entity));
-    for (entity, transform, sort, raid, state, goal, follower) in &enemies {
+    for (entity, transform, sort, raid, state, goal) in &enemies {
         let feet = sort.feet(transform);
         let entry = still.entry(entity).or_insert((feet, 0.0, false));
         if entry.0.distance(feet) > 0.5 {
@@ -225,15 +226,14 @@ fn report_stuck(
                 .floor()
                 .as_ivec2();
             debug!(
-                "enemy: {entity:?} stuck at feet {feet} cell ({}, {}) target {} goal {:?} walking {} arrived {} unreachable {} path {:?}",
+                "enemy: {entity:?} stuck at feet {feet} cell ({}, {}) target {} goal {:?} walking {} arrived {} unreachable {}",
                 cell.x,
                 map.map.size.y - 1 - cell.y,
                 raid.target,
                 goal.0,
                 state.walking,
                 state.arrived,
-                state.unreachable,
-                follower.points().collect::<Vec<_>>()
+                state.unreachable
             );
         }
     }

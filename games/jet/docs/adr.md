@@ -60,7 +60,7 @@
 
 **Rationale.** In the Pyxel game an engine bug turns off path finding, so Spinners go in straight lines and freeze when a tree blocks them. A swarm that flows around the forest fits "the enemies swarm in on the tower". A flow field costs one search for all enemies, which suits a large swarm with one goal and a forest that changes.
 
-**How to apply.** Use the kit movement (`Mover`, a Jet strategy) first. A flow field or spreading in the kit is a kit change: ask first.
+**How to apply.** Use the kit movement (`Mover`, a Jet strategy) first. A flow field or spreading in the kit is a kit change: ask first. **Changed 2026-11-30:** the Spinners move by a flow field with steering, in Jet, and no longer use the `Mover` (`adr-jt22`).
 
 ## adr-jt8. A game-over screen with restart, and no title screen (2026-11-26)
 
@@ -98,7 +98,7 @@
 
 ## adr-jt12. Extension points are stubbed, and the kit patterns are used from the start (2026-11-26)
 
-**Decision.** The port stubs the shape of the planned features: more enemy kinds, pickups that spawn while playing, power-ups that change the player's stats, and a forest that changes over time. The player and the enemies use the kit patterns from the start (`Mover` and strategies, `HitBox`, `Rng`, `layers`, `fx`, the app states, scripted runs, the debug tools).
+**Decision.** The port stubs the shape of the planned features: more enemy kinds, pickups that spawn while playing, power-ups that change the player's stats, and a forest that changes over time. The player and the enemies use the kit patterns from the start (`Mover` and strategies, replaced for Spinners by the flow field of `adr-jt22`; `HitBox`, `Rng`, `layers`, `fx`, the app states, scripted runs, the debug tools).
 
 **Rationale.** The user will add these features soon after the port. A port that hard-codes one enemy, fixed stats and a fixed forest would need rework. Kit patterns used from the start avoid the bugs that the kit already fixes.
 
@@ -177,3 +177,11 @@
 **Rationale.** A power-up will raise the max HP later. A gauge tied to the damage count would need new art for each max HP; a gauge of the damage share works for any max HP with the same ten tags. The user chose "destroyed at 0 HP" over keeping the 4 hits of the Pyxel game, so max HP means what it says.
 
 **How to apply.** Change the max HP only on the house's `HouseDamage`, never with a second constant. The code knows the number of gauge levels (10); a new level count is a new set of tags and one constant. The gauge file is separate from `house.aseprite`, so the house frames and the gauge frames are tuned on their own.
+
+## adr-jt22. Spinners move by a flow field with steering, in Jet; the kit `Mover` is removed from Jet (2026-11-30)
+
+**Decision.** Each house target has a flow field over the map cells (a Dijkstra search out from the target; cells next to a wall cost more). Each frame a Spinner wants the sum of the field direction, a slow wander of its own and a push away from close Spinners, and its heading turns towards that at a limited rate. It moves through the kit `move_feet` and writes the kit `MoveState`. The code is in Jet (`swarm_field.rs`, `swarm.rs`), not in the kit. Jet no longer uses the kit `Mover`, `NavPlugin` or `MovementDebugPlugin`.
+
+**Rationale.** The user wants less rigid, more organic paths. With the `Mover` every Spinner from the same place takes the same shortest line, so the swarm walked in single file and piled up at tree corners. A flow field alone has the same lanes; the organic look comes from the steering, and a flow field is the base on which wander, separation and a turn rate add up naturally. Measured on 2026-11-30: the `Mover` was fast enough (1.4 ms at 200 Spinners), so cost was not the reason, but the flow field also removes the wait for a path search at spawn (0.8 s at 200, 4 s at 1,000) and costs less (0.5 ms at 200). In Jet first (plan Q8): only Jet needs a swarm now, and the kit gets code only when a second game needs it.
+
+**How to apply.** Tune the swarm with the table at the top of `swarm.rs`. The fields are rebuilt on `CellAreaChanged`, so a forest that changes while playing changes the fields. A Spinner reads its field at its feet; feet exactly on a cell line read the free cell beside it. The F3 view shows the arrows of one field (`field:<target>`). If a second game needs a swarm, move both files to the kit with their tests (`adr-w7`) and ask first.

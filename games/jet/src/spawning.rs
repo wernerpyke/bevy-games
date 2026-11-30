@@ -65,7 +65,7 @@ impl Plugin for SpawningPlugin {
 
 /// The free cells of each field edge: the top row and the bottom row of the field columns, and the first and last
 /// field column. The field is the columns `first` to `last` of `grid`.
-fn edge_cells(grid: &CellGrid, first: i32, last: i32) -> [Vec<IVec2>; 4] {
+pub(crate) fn edge_cells(grid: &CellGrid, first: i32, last: i32) -> [Vec<IVec2>; 4] {
     let top = grid.size().y - 1;
     let free = |cells: Vec<IVec2>| -> Vec<IVec2> {
         cells.into_iter().filter(|cell| !grid.get(*cell)).collect()
