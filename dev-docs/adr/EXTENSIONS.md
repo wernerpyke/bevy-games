@@ -95,3 +95,4 @@ The decisions are split by area, all with the prefix `x`. This file holds `adr-x
 | x63 | A spawner sends groups, picks free places, and its gap can change during play | EXTENSIONS-GAMEPLAY.md |
 | x64 | The game gives the map cell size, map files do not say it | EXTENSIONS-MAPS.md |
 | x65 | A child sprite is drawn next to its parent by a kit component, `DrawNextToParent` | EXTENSIONS-SCREEN.md |
+| x66 | Flow fields and swarm steering parts are in the kit as plain Rust; the follower system stays in the game for now | EXTENSIONS-GAMEPLAY.md |

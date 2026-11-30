@@ -33,6 +33,7 @@ Read this before you write game code for movement, draw order, collision, maps, 
 | A body overlaps the side of an object it stops at | `collision::grow_sideways` by the body half width |
 | An enemy walks into walls | `Mover` + `NavGrid` (`movement.rs`, `nav.rs`) |
 | An enemy should patrol, chase or guard | `strategies.rs` |
+| Many enemies walk the same lines in single file, stack, or wait for a path search | A flow field and steering parts (`flow_field.rs`, `steering.rs`, `adr-x66`); Jet's `swarm.rs` is the follower |
 | Contact damage does not fire, or fires too often | `Touchable` + `HitBox`, `ControlledTouched` |
 | A shot passes through trees or never leaves the map | `Projectile` + `CameraBounds` |
 | A thrown shot sorts wrongly | `ProjectilePath` + `DepthSort` |
@@ -73,6 +74,7 @@ Read this before you write game code for movement, draw order, collision, maps, 
 | [particles.md](particles.md) | Enoki particle effects: plugin, glow materials, one-shot and follow-the-owner emitters | `game-kit` `fx.rs`, `fx_strip.rs`, `vendor/bevy_enoki` | none yet |
 | [pointer.md](pointer.md) | Mouse clicks as a world position message | `game-kit` `pointer.rs` | x42, lw30 |
 | [enemy-movement.md](enemy-movement.md) | Goals, patrol, pursue and sentry strategies, touch messages, facing tags, hit boxes, seeded random numbers | `game-kit` `movement.rs`, `strategies.rs`, `touch.rs`, `hitbox.rs`, `rng.rs`, `movement_debug.rs` | x24, x26, x27, x40, x41, x43, rt12 |
+| [flow-fields.md](flow-fields.md) | Flow fields to one target cell, and steering parts for a swarm (turn rate, separation, fade, wander, stuck rule) | `game-kit` `flow_field.rs`, `steering.rs` | x66, jt22 |
 | [spawners.md](spawners.md) | Spawners with settings in the map legend, groups, random free places, a gap that changes during play | `game-kit` `spawner.rs`, `map.rs` | x25, x63, rt12 |
 | [debug-tools.md](debug-tools.md) | Grid, info box, collision overlay | `game-kit` `debug.rs`, `collision_debug.rs` | x3, x6 |
 | [collectables.md](collectables.md) | Items the player collects by touch, `Collected` message | `game-kit` `collectable.rs` | x38, lw27 |

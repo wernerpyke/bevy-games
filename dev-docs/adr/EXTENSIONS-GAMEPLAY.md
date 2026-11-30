@@ -68,3 +68,11 @@ Enemy strategies, spawners, random numbers, touch and collectables. Index of all
 **Rationale.** Jet spawns groups of enemies on random free cells of the four field edges, with a gap that its difficulty curve changes every 10 s. The user chose to extend the kit spawner for this rather than write a Jet spawner, so any game gets the same tools. Equal chance per group keeps each edge as likely as the others, whatever its length. Checking the collision world at request time keeps the places right when blocked areas change during play.
 
 **How to apply.** The game keeps its own values and rules: it builds the places, and it decides when and how the gap and the group size change. A spawner with places needs `RngPlugin`. `max` still counts live entities and can cut a group short.
+
+## adr-x66. Flow fields and swarm steering parts are in the kit as plain Rust; the follower system stays in the game for now (2026-11-30)
+
+**Decision.** The kit has `flow_field` (a flow field to one target cell over a `CellGrid`, read at world points, with a `FlowTuning` the game supplies) and `steering` (`turn_towards`, `separation`, `fade`, `Wander`, `StuckWatch`). Both are plain Rust with no systems. The system that moves the entities, the fields resource, the rebuild and the F3 arrow view stay in Jet (`games/jet/src/swarm.rs`, `adr-jt22`) until a second game needs a swarm.
+
+**Rationale.** The user chose to move the general core now (option B of three: nothing, the pure core, or a full kit feature like `Mover`). The core has no Jet types, its tests are plain, and moving it needs no ECS design. A kit follower would need decisions that only a second game can show: how an entity names its field, and where the blocked grid comes from. Designing that from one user risks the wrong shape.
+
+**How to apply.** A game builds its fields when its blocked cells change and adds up the steering parts with its own weights (`dev-docs/extensions/flow-fields.md`). With a second game, move the parts listed in the module comment of `games/jet/src/swarm.rs` and in the guide's Limits, with their tests (`adr-w7`), and ask first.

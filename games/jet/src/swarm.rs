@@ -1,9 +1,26 @@
-//! Spinner movement by flow field and steering (step 7 of the port plan; Q8: in Jet first). Each house target has a
-//! flow field (`swarm_field.rs`). Each frame a Spinner wants the sum of the field direction, a slow wander of its own
-//! and a push away from close Spinners; its heading turns towards that at a limited rate, so the paths curve. Near the
-//! target the wander and the push fade out and it steers straight at the point, so it arrives (`adr-jt17`).
+//! Spinner movement by flow field and steering (`adr-jt22`). Each house target has a kit `FlowField`
+//! (`game_kit::flow_field`, adr-x66). Each frame a Spinner wants the sum of the field direction, a slow wander of its
+//! own and a push away from close Spinners; its heading turns towards that at a limited rate, so the paths curve.
+//! Near the target the wander and the push fade out and it steers straight at the point, so it arrives
+//! (`adr-jt17`). The steering parts are the kit's (`game_kit::steering`); Jet adds them up with its own weights.
 //!
-//! The steering writes the kit `MoveState` (`raid_house` and `hit_house` read it). Decision: `adr-jt22`.
+//! The steering writes the kit `MoveState` (`raid_house` and `hit_house` read it).
+//!
+//! **Move to `game-kit` when a second game needs a swarm** (`dev-docs/extensions/flow-fields.md`, "Limits"). Only
+//! the pure core is in the kit now. These parts of this file are general and should follow, with their tests:
+//! - `steer` and `walk` as a kit follower, like `movement::Mover`: the neighbour buckets for separation, the step
+//!   through `move_feet` with `SlideAssist`, the edge margin, arrival, `Stunned`, and writing `MoveState`. The kit
+//!   version needs a way to name an entity's field (Jet uses `RaidHouse::target`), for example one field per goal
+//!   point, and a tuning struct for the values below.
+//! - `wanted_direction` (the weighted sum of field, wander and push, and the fade near the goal) and the "straight
+//!   at the point within `STRAIGHT_CELLS`" rule.
+//! - `SwarmFields` and `build_fields` as a kit plugin that keeps the fields and rebuilds them when the blocked cells
+//!   change. Decide then where the blocked grid comes from: Jet joins its forest `CellArea` and the house cells; a kit
+//!   plugin could read every `CellArea` and `Blocker`, or the `CollisionWorld`, as `NavPlugin` does.
+//! - The F3 arrow view (`draw_field`) and its script command (`field:<n>`), next to `movement_debug.rs`.
+//!
+//! These stay in Jet: the four house targets, `RaidHouse` and its random switch of target, the values below, and the
+//! Spinner's speed (`EnemyKind`).
 
 use std::collections::HashMap;
 use std::f32::consts::PI;
@@ -14,21 +31,27 @@ use game_kit::cell_area::{CellArea, CellAreaChanged, CellAreaSet};
 use game_kit::collision::{CollisionSettings, CollisionWorld, SlideAssist, move_feet};
 use game_kit::debug::DebugSettings;
 use game_kit::depth::DepthSort;
+use game_kit::flow_field::{FlowField, FlowTuning};
 use game_kit::layers::MOVEMENT_DEBUG_Z;
 use game_kit::movement::{MoveGoal, MoveState, Stunned};
 use game_kit::rng::GameRng;
 use game_kit::script::ScriptCommand;
+use game_kit::steering::{StuckWatch, Wander, fade, separation, turn_towards};
 
 use crate::camera::CELL_SIZE;
 use crate::enemy::{Dead, Enemy, RaidHouse, target_feet};
 use crate::forest::Forest;
 use crate::house::solid_cells;
 use crate::map::HouseCell;
-use crate::swarm_field::{Blocked, FlowField};
 
 /// The script command that picks the target whose field the F3 view shows: `field:<target>`.
 pub const FIELD_COMMAND: &str = "field";
 
+/// How the fields are built: a cell next to a tree costs half a step more, so lanes keep off tree corners.
+const FIELD_TUNING: FlowTuning = FlowTuning {
+    clearance_cost: 0.5,
+    wall_lift: 1.0,
+};
 /// Weight of the field direction in the wanted direction.
 const FIELD_WEIGHT: f32 = 1.0;
 /// Weight of the wander.
@@ -68,7 +91,7 @@ pub struct Swarmer {
     heading: Option<Vec2>,
     age: f32,
     wander: Wander,
-    progress: Progress,
+    stuck: StuckWatch,
 }
 
 impl Swarmer {
@@ -77,141 +100,26 @@ impl Swarmer {
             speed,
             heading: None,
             age: 0.0,
-            wander: Wander {
-                base: rng.range(-PI, PI),
-                phase: rng.range(-PI, PI),
-                rate: rng.range(WANDER_RATE.0, WANDER_RATE.1),
-            },
-            progress: Progress::default(),
+            wander: Wander::random(rng, WANDER_RATE, WANDER_SWING),
+            stuck: StuckWatch::new(STUCK_SECONDS, FOCUS_SECONDS),
         }
     }
 }
 
-/// A slow swing of an angle about a base angle, different per Spinner.
-#[derive(Clone, Copy, Debug)]
-struct Wander {
-    base: f32,
-    phase: f32,
-    rate: f32,
-}
-
-impl Wander {
-    fn direction(self, age: f32) -> Vec2 {
-        Vec2::from_angle(self.base + WANDER_SWING * (self.rate * age + self.phase).sin())
-    }
-}
-
-/// The stuck rule: when the field distance has not dropped for `STUCK_SECONDS`, focus (field only) for
-/// `FOCUS_SECONDS`.
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
-struct Progress {
-    best: Option<f32>,
-    still: f32,
-    focus: f32,
-}
-
-impl Progress {
-    /// Adds a frame at field distance `distance`. True while focused.
-    fn update(&mut self, distance: f32, dt: f32) -> bool {
-        self.focus = (self.focus - dt).max(0.0);
-        if self.best.is_none_or(|best| distance < best) {
-            self.best = Some(distance);
-            self.still = 0.0;
-        } else {
-            self.still += dt;
-        }
-        if self.still >= STUCK_SECONDS {
-            self.focus = FOCUS_SECONDS;
-            self.still = 0.0;
-            self.best = Some(distance);
-        }
-        self.focus > 0.0
-    }
-}
-
-/// The heading turned towards `wanted` by at most `max_angle` radians.
-fn turn_towards(heading: Vec2, wanted: Vec2, max_angle: f32) -> Vec2 {
-    let angle = heading.angle_to(wanted);
-    if angle.abs() <= max_angle {
-        return wanted;
-    }
-    Vec2::from_angle(max_angle.copysign(angle)).rotate(heading)
-}
-
-/// The push away from the `others` nearer than `radius`: each adds the unit vector away from it, scaled from 1
-/// (same point) to 0 (at the radius). An other at the same point pushes along `fallback`.
-fn separation(
-    me: Vec2,
-    others: impl IntoIterator<Item = Vec2>,
-    radius: f32,
-    fallback: Vec2,
-) -> Vec2 {
-    let mut push = Vec2::ZERO;
-    for other in others {
-        let away = me - other;
-        let distance = away.length();
-        if distance >= radius {
-            continue;
-        }
-        let direction = away.try_normalize().unwrap_or(fallback);
-        push += direction * (1.0 - distance / radius);
-    }
-    push
-}
-
-/// The share of wander and separation at `distance` from the target: 0 at the target, 1 from `fade` on.
-fn fade(distance: f32, fade: f32) -> f32 {
-    (distance / fade).clamp(0.0, 1.0)
-}
-
-/// The wanted direction from its parts. `None` when they cancel out.
+/// The wanted direction from its parts: the field, plus the wander and the push scaled by `share` (0 near the
+/// target or while focused). `None` when they cancel out.
 fn wanted_direction(field: Vec2, wander: Vec2, push: Vec2, share: f32) -> Option<Vec2> {
     (field * FIELD_WEIGHT + (wander * WANDER_WEIGHT + push * SEPARATION_WEIGHT) * share)
         .try_normalize()
 }
 
-/// The fields of the four house targets.
+/// The fields of the four house targets, in the order of `enemy::target_feet`.
 #[derive(Resource, Default)]
 pub struct SwarmFields {
-    origin: Vec2,
-    size: IVec2,
     fields: Vec<FlowField>,
     targets: Vec<Vec2>,
     /// Counts the builds, so the debug view knows when to redraw.
     builds: u32,
-}
-
-impl SwarmFields {
-    fn cell_at(&self, at: Vec2) -> IVec2 {
-        ((at - self.origin) / CELL_SIZE).floor().as_ivec2()
-    }
-
-    /// The field distance at `feet`. Feet pushed against a wall or the map edge stand exactly on a cell line, which
-    /// `floor` puts in the blocked cell (or outside); then the best free cell within `NUDGE` counts.
-    fn distance_at(&self, field: &FlowField, feet: Vec2) -> Option<f32> {
-        const NUDGE: f32 = 0.5;
-        field.distance(self.cell_at(feet)).or_else(|| {
-            [
-                (1, 0),
-                (-1, 0),
-                (0, 1),
-                (0, -1),
-                (1, 1),
-                (-1, 1),
-                (1, -1),
-                (-1, -1),
-            ]
-            .into_iter()
-            .filter_map(|(x, y)| {
-                field.distance(self.cell_at(feet + Vec2::new(x as f32, y as f32) * NUDGE))
-            })
-            .min_by(f32::total_cmp)
-        })
-    }
-
-    fn cells_at(&self, at: Vec2) -> Vec2 {
-        (at - self.origin) / CELL_SIZE
-    }
 }
 
 /// The Spinners move here. Their goal (`raid_house`) is set before it, and the house hits (`EnemySet`) run after it.
@@ -240,7 +148,8 @@ impl Plugin for SwarmPlugin {
     }
 }
 
-/// Builds the fields when the forest changes, which includes its spawn at map load.
+/// Builds the fields when the forest changes, which includes its spawn at map load. The blocked cells are the
+/// forest and the house's solid rows.
 fn build_fields(
     mut changed: MessageReader<CellAreaChanged>,
     forests: Query<&CellArea, With<Forest>>,
@@ -255,22 +164,30 @@ fn build_fields(
         return;
     };
     let started = std::time::Instant::now();
-    let grid = area.grid();
-    let solid: Vec<IVec2> = solid_cells(house.0).collect();
-    let blocked = Blocked::new(grid.size(), |cell| grid.get(cell) || solid.contains(&cell));
+    let mut blocked = area.grid().clone();
+    for cell in solid_cells(house.0) {
+        blocked.set(cell, true);
+    }
     let targets = target_feet(house.0, CELL_SIZE);
-    fields.origin = area.origin;
-    fields.size = grid.size();
-    fields.targets = targets.to_vec();
-    let target_cells: Vec<IVec2> = targets.iter().map(|t| fields.cell_at(*t)).collect();
-    fields.fields = target_cells
+    let cell_of = |at: Vec2| ((at - area.origin) / area.cell_size).floor().as_ivec2();
+    fields.fields = targets
         .iter()
-        .map(|cell| FlowField::build(&blocked, *cell))
+        .map(|t| {
+            FlowField::build(
+                &blocked,
+                cell_of(*t),
+                area.origin,
+                area.cell_size,
+                FIELD_TUNING,
+            )
+        })
         .collect();
+    fields.targets = targets.to_vec();
     fields.builds += 1;
     debug!(
-        "swarm: {} fields to cells {target_cells:?} built in {:?}",
+        "swarm: {} fields to cells {:?} built in {:?}",
         fields.fields.len(),
+        targets.map(cell_of),
         started.elapsed()
     );
 }
@@ -333,17 +250,16 @@ fn steer(
         }
         state.arrived = false;
         // No distance: no way from here, and `raid_house` picks another target.
-        let Some(distance) = fields.distance_at(field, feet) else {
+        let Some(distance) = field.distance_at(feet) else {
             state.unreachable = true;
             assist.reset();
             continue;
         };
         state.unreachable = false;
-        let focused = swarmer.progress.update(distance, dt);
+        let focused = swarmer.stuck.update(distance, dt);
         // Next to the target cell the field is flat (no direction): steer straight at the point there too.
-        let sampled = field.sample(fields.cells_at(feet));
         let heading = if let (false, Some(field_direction)) =
-            (to_target <= STRAIGHT_CELLS * CELL_SIZE, sampled)
+            (to_target <= STRAIGHT_CELLS * CELL_SIZE, field.sample(feet))
         {
             let share = if focused {
                 0.0
@@ -463,7 +379,7 @@ fn draw_field(
     let Some(field) = fields.fields.get(shown.0) else {
         return;
     };
-    let size = fields.size;
+    let size = field.size();
     let length = DEBUG_LENGTH * CELL_SIZE;
     let thickness = scale;
     commands
@@ -476,7 +392,7 @@ fn draw_field(
                     let Some(direction) = field.direction(cell) else {
                         continue;
                     };
-                    let centre = fields.origin + (cell.as_vec2() + 0.5) * CELL_SIZE;
+                    let centre = field.cell_centre(cell);
                     parent.spawn((
                         Sprite::from_color(DEBUG_COLOR, Vec2::new(length, thickness)),
                         Transform::from_translation(centre.extend(MOVEMENT_DEBUG_Z))
@@ -497,146 +413,24 @@ fn draw_field(
 mod tests {
     use super::*;
 
-    fn close(a: Vec2, b: Vec2) -> bool {
-        a.distance(b) < 1e-5
-    }
-
     #[test]
-    fn the_heading_turns_at_most_the_turn_limit_either_way_and_takes_a_smaller_turn_whole() {
-        let limit = 0.1;
-        let left = turn_towards(Vec2::X, Vec2::Y, limit);
-        assert!(close(left, Vec2::from_angle(0.1)), "{left}");
-        let right = turn_towards(Vec2::X, Vec2::NEG_Y, limit);
-        assert!(close(right, Vec2::from_angle(-0.1)), "{right}");
-        let small = Vec2::from_angle(0.05);
-        assert_eq!(turn_towards(Vec2::X, small, limit), small);
-    }
-
-    #[test]
-    fn separation_pushes_away_harder_when_closer_and_not_at_all_from_the_radius_on() {
-        let fallback = Vec2::Y;
-        assert!(close(
-            separation(Vec2::ZERO, [Vec2::new(5.0, 0.0)], 10.0, fallback),
-            Vec2::new(-0.5, 0.0)
-        ));
-        assert!(close(
-            separation(Vec2::ZERO, [Vec2::new(0.0, -2.0)], 10.0, fallback),
-            Vec2::new(0.0, 0.8)
-        ));
-        assert_eq!(
-            separation(Vec2::ZERO, [Vec2::new(12.0, 0.0)], 10.0, fallback),
-            Vec2::ZERO
-        );
-        // Two others on opposite sides at the same distance cancel out.
-        let both = separation(
-            Vec2::ZERO,
-            [Vec2::new(4.0, 0.0), Vec2::new(-4.0, 0.0)],
-            10.0,
-            fallback,
-        );
-        assert!(close(both, Vec2::ZERO), "{both}");
-    }
-
-    #[test]
-    fn two_spinners_on_the_same_point_push_along_the_fallback_not_nan() {
-        let push = separation(
-            Vec2::new(3.0, 3.0),
-            [Vec2::new(3.0, 3.0)],
-            10.0,
-            Vec2::NEG_X,
-        );
-        assert_eq!(push, Vec2::NEG_X);
-    }
-
-    #[test]
-    fn wander_and_separation_fade_out_towards_the_target() {
-        assert_eq!(fade(0.0, 64.0), 0.0);
-        assert_eq!(fade(16.0, 64.0), 0.25);
-        assert_eq!(fade(64.0, 64.0), 1.0);
-        assert_eq!(fade(500.0, 64.0), 1.0);
-        // At share 0 only the field counts.
+    fn near_the_target_and_while_focused_only_the_field_counts() {
+        // Share 0: the wander and the push are left out.
         assert_eq!(
             wanted_direction(Vec2::X, Vec2::Y, Vec2::NEG_X * 3.0, 0.0),
             Some(Vec2::X)
         );
-        let full = wanted_direction(Vec2::X, Vec2::Y, Vec2::ZERO, 1.0).unwrap();
-        assert!(
-            close(full, Vec2::new(1.0, WANDER_WEIGHT).normalize()),
-            "{full}"
-        );
-    }
-
-    #[test]
-    fn the_stuck_rule_focuses_after_half_a_second_without_progress_for_one_second() {
-        let mut progress = Progress::default();
-        // Exact in binary: 4 frames are 0.5 s, 8 frames are 1 s.
-        let dt = 0.125;
-        // Progress each frame: never focused.
-        for step in 0..10 {
-            assert!(!progress.update(20.0 - step as f32, dt));
-        }
-        // Stand still at the last distance: the 4th still frame reaches 0.5 s and focuses.
-        let still: Vec<bool> = (0..4).map(|_| progress.update(11.0, dt)).collect();
-        assert_eq!(still, [false, false, false, true]);
-        // Progress again while focused: the focus ends 1 s after it started.
-        let focus: Vec<bool> = (0..8)
-            .map(|step| progress.update(10.0 - step as f32, dt))
-            .collect();
-        assert_eq!(focus, [true, true, true, true, true, true, true, false]);
-        // Still stuck after a focus: it focuses again.
-        let again: Vec<bool> = (0..4).map(|_| progress.update(3.0, dt)).collect();
-        assert_eq!(again, [false, false, false, true]);
-    }
-
-    #[test]
-    fn feet_on_the_line_of_a_wall_or_the_map_edge_read_the_free_cell_beside_it() {
-        // 4 x 3 cells, column 2 blocked, the target in cell (0, 0); the origin is not at zero.
-        let blocked = Blocked::new(IVec2::new(4, 3), |c| c.x == 2);
-        let fields = SwarmFields {
-            origin: Vec2::new(-100.0, 40.0),
-            size: IVec2::new(4, 3),
-            fields: vec![FlowField::build(&blocked, IVec2::ZERO)],
-            targets: Vec::new(),
-            builds: 1,
-        };
-        let field = &fields.fields[0];
-        let at = |x: f32, y: f32| fields.origin + Vec2::new(x, y) * CELL_SIZE;
-        // On the line between free (1, 1) and blocked (2, 1).
+        // Share 1: the weights of the table.
+        let full = wanted_direction(Vec2::X, Vec2::Y, Vec2::new(0.0, -0.2), 1.0).unwrap();
+        let expected = (Vec2::X * FIELD_WEIGHT
+            + Vec2::Y * WANDER_WEIGHT
+            + Vec2::new(0.0, -0.2) * SEPARATION_WEIGHT)
+            .normalize();
+        assert!(full.distance(expected) < 1e-5, "{full}");
+        // Parts that cancel out give none, so the caller keeps the field direction.
         assert_eq!(
-            fields.distance_at(field, at(2.0, 1.5)),
-            field.distance(IVec2::new(1, 1))
+            wanted_direction(Vec2::X, Vec2::ZERO, Vec2::NEG_X * 1.0, 1.0),
+            None
         );
-        // On the top edge of the map, above (1, 2).
-        assert_eq!(
-            fields.distance_at(field, at(1.5, 3.0)),
-            field.distance(IVec2::new(1, 2))
-        );
-        // On both at once: the top right corner of (1, 2).
-        assert_eq!(
-            fields.distance_at(field, at(2.0, 3.0)),
-            field.distance(IVec2::new(1, 2))
-        );
-        // Inside a free cell: that cell, not a lower neighbour.
-        assert_eq!(
-            fields.distance_at(field, at(1.5, 1.5)),
-            field.distance(IVec2::new(1, 1))
-        );
-        // Deep in the blocked column: none.
-        assert_eq!(fields.distance_at(field, at(2.5, 1.5)), None);
-    }
-
-    #[test]
-    fn the_wander_swings_about_its_base_angle() {
-        let wander = Wander {
-            base: 1.0,
-            phase: 0.0,
-            rate: 2.0,
-        };
-        assert!(close(wander.direction(0.0), Vec2::from_angle(1.0)));
-        let quarter = PI / 4.0; // rate x age = π/2: the full swing.
-        assert!(close(
-            wander.direction(quarter),
-            Vec2::from_angle(1.0 + WANDER_SWING)
-        ));
     }
 }

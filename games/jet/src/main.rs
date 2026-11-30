@@ -12,7 +12,6 @@ mod perf;
 mod player;
 mod spawning;
 mod swarm;
-mod swarm_field;
 
 use bevy::prelude::*;
 use bevy_aseprite_ultra::AsepriteUltraPlugin;
