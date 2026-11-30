@@ -290,11 +290,11 @@ mod tests {
     #[test]
     fn only_a_charged_player_at_a_damaged_standing_house_spends_the_charge() {
         assert_eq!(
-            [0, 1, 2, 3, 4].map(|level| spends_charge(true, HouseDamage::at(level))),
+            [0, 1, 2, 3, 4].map(|damage| spends_charge(true, HouseDamage::new(damage, 4))),
             [false, true, true, true, false]
         );
         assert_eq!(
-            [0, 1, 2, 3, 4].map(|level| spends_charge(false, HouseDamage::at(level))),
+            [0, 1, 2, 3, 4].map(|damage| spends_charge(false, HouseDamage::new(damage, 4))),
             [false; 5]
         );
     }

@@ -27,7 +27,7 @@ The port is not 1:1. It keeps the player's feel and the core loop, and adds a la
 2. The player dashes through them. The moving player is the weapon.
 3. A Spinner that reaches the house damages it. A kill gives a short heal charge, and the player spends it by running into the house.
 4. Spawns speed up over the first minute, then the groups slowly grow.
-5. On the 4th hit the house is destroyed and the game is over. A key restarts.
+5. When the hits take the house's last HP (the 3rd hit at the start), the house is destroyed and the game is over. A key restarts.
 
 ## 4. Player
 
@@ -130,17 +130,19 @@ One kind now: the **Spinner**. More kinds come later (section 12).
 
 ### House damage
 
-Damage = Spinner hits − heals. It starts at 0 and never goes below 0. The house itself keeps its look (`Idle`, with `Hurt` on a hit and `Heal` on a heal). A gauge drawn over the house shows the damage (`adr-jt19`, changed 2026-11-29):
+The house has a max HP, 3 at the start (a power-up may raise it later). Damage = Spinner hits − heals, 1 HP each. It starts at 0 and never goes below 0. When the damage reaches the max HP, the house is destroyed: game over (section 9). The house itself keeps its look (`Idle`, with `Hurt` on a hit and `Heal` on a heal). A gauge drawn over the house shows the damage as a part of the max HP (`adr-jt19`, `adr-jt21`):
 
-| Damage | Gauge overlay |
+- The gauge has ten levels, tags `Damage_1` to `Damage_10` (ping-pong loops).
+- The level is the one nearest to damage ÷ max HP × 10 (a half rounds up), and at least 1 while there is any damage. At 0 damage there is no gauge.
+
+| Damage (max HP 3) | Gauge overlay |
 |---|---|
 | 0 | None |
-| 1 | Tag `Damage_1` loops (ping-pong) |
-| 2 | Tag `Damage_2` loops (ping-pong) |
-| 3 | Tag `Damage_3` loops (ping-pong) |
-| 4 | Destroyed: game over (section 9) |
+| 1 | `Damage_3` |
+| 2 | `Damage_7` |
+| 3 | `Damage_10`: destroyed, game over |
 
-The gauge is a second sprite of `house.aseprite` at the house's position, above it. Its frames have pixels only on the `damage` layer. The user tunes each level in Aseprite (the tag's frames, direction and durations); the code only picks the tag.
+The gauge is a sprite of `house_damage.aseprite` at the house's position, above it. The user tunes each level in Aseprite (the tag's frames, direction and durations); the code only picks the tag.
 
 Each damage and each heal makes the house pulse: scale 1.0 → 1.2 → 1.0 about its centre, 0.1 s in all.
 
@@ -181,7 +183,7 @@ These numbers are settings the designer tunes.
 - No title screen in the port (`adr-jt8`). The game starts playing.
 - HUD bar (56 px, top), at the left: the clock icon and the survival time, then the skull icon and the kill count (`adr-jt9`). Icons: `hud.aseprite` (48 × 48). The time is a stopwatch in game time, `MM:SS.tt` in hundredths (cut, not rounded), fixed width, up to 99:59.99. Fonts: DSEG7 Classic Bold for numbers, DSEG14 Classic Bold for words (OFL, `assets/fonts/`); DSEG draws `!` as a full-width blank, so words are separated with `!`, not a space.
 - Pause: the kit pause, `Escape`. The game is dimmed and shows "PAUSED". Jet systems that change the game (`PlayerSet`, `EnemySet`, `flow::GameplaySet`) run only while playing and not paused; the kit systems stop with game time.
-- Game over: the 4th hit on the house stops play. Game time is frozen, so the field stays as it was behind a snow-coloured screen with "HOUSE DESTROYED", the survival time, the kills and "PRESS ENTER". `Enter` restarts: the map is loaded again as on F1 (house, forest, player, spawner, enemies, difficulty), and the time and kills go back to zero (`adr-jt8`). F1 also resets the time and kills.
+- Game over: the hit that takes the house's last HP stops play. Game time is frozen, so the field stays as it was behind a snow-coloured screen with "HOUSE DESTROYED", the survival time, the kills and "PRESS ENTER". `Enter` restarts: the map is loaded again as on F1 (house, forest, player, spawner, enemies, difficulty), and the time and kills go back to zero (`adr-jt8`). F1 also resets the time and kills.
 - Kit debug tools: F1 reload, F2 info box, F3 grid and overlays, scripted runs.
 
 ## 10. Art

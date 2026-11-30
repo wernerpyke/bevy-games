@@ -70,6 +70,8 @@
 
 **How to apply.** Use the kit app states (`AppState::GameOver`, `state_root`). A restart resets everything: enemies, house, timers, difficulty, player and HUD counts.
 
+**Changed 2026-11-30:** the house is destroyed when its HP reaches 0, so the 3rd hit at the start max HP of 3 (`adr-jt21`).
+
 ## adr-jt9. The HUD shows survival time and kill count (2026-11-26)
 
 **Decision.** The HUD bar shows the survival time and the kill count. It does not show the house's HP.
@@ -158,7 +160,7 @@
 
 **Rationale.** The art is now black line art with hand shading (`adr-jt5`). A tint multiplies colours, so it cannot recolour black, and it would change the shading too. A palette swap would need a mapping for every shade the user adds. Drawn frames need no shader code, and they let a state look different in more than colour (cracks or smoke on a damaged house, for example).
 
-**How to apply.** A colour state is a tag. The names are agreed in `art-tags.md` before the code plays them: **Changed 2026-11-29:** the heal charge is an overlay too: a second sprite of `player.aseprite` loops `Charged` over the player while the charge lasts (it replaced `IdleCharged` and `MoveCharged`). Also changed 2026-11-29: the house damage is a gauge drawn over the house, not a recoloured house: a second sprite plays `Damage_1` to `Damage_3` (ping-pong tags the user tunes in Aseprite), and none at 0 damage. Damage is hits − heals. When a tag is missing, the game logs a warning and keeps the current look; it does not recolour. This answers Q9 of the port plan.
+**How to apply.** A colour state is a tag. The names are agreed in `art-tags.md` before the code plays them: **Changed 2026-11-29:** the heal charge is an overlay too: a second sprite of `player.aseprite` loops `Charged` over the player while the charge lasts (it replaced `IdleCharged` and `MoveCharged`). Also changed 2026-11-29: the house damage is a gauge drawn over the house, not a recoloured house: a second sprite plays `Damage_1` to `Damage_3` (ping-pong tags the user tunes in Aseprite), and none at 0 damage. Damage is hits − heals. Changed 2026-11-30: ten levels in `house_damage.aseprite`, picked from damage ÷ max HP (`adr-jt21`). When a tag is missing, the game logs a warning and keeps the current look; it does not recolour. This answers Q9 of the port plan.
 
 ## adr-jt20. The attack zone is the shockwave strip, swept over the frame; a power-up widens it with one scale (2026-11-29)
 
@@ -167,3 +169,11 @@
 **Rationale.** The user chose one scale that changes only the width (Q5, 2026-11-29). A deeper zone would kill enemies the player has not reached, which would change the feel of the fast player. At 30 cells per second the player moves half a cell per frame at 60 fps, and more on a slow frame, so a zone tested only at the end of the frame could jump over an enemy.
 
 **How to apply.** Change the zone through `PlayerStats`, never with a second constant. The shockwave sprite reads the same scale, so what is drawn is what kills.
+
+## adr-jt21. The house has max HP, and the gauge shows damage as a part of it in ten levels (2026-11-30)
+
+**Decision.** The house has a max HP, 3 at the start. Each Spinner hit takes 1 HP and each heal gives 1 back. The house is destroyed when its HP reaches 0, so with 3 max HP the 3rd hit destroys it (it was the 4th). The gauge over the house has ten levels, tags `Damage_1` to `Damage_10` in their own file `house_damage.aseprite`. The game shows the level nearest to damage ÷ max HP × 10 (a half rounds up), at least `Damage_1` while there is any damage, and no gauge at 0 damage. With 3 max HP the levels are 3, 7 and 10.
+
+**Rationale.** A power-up will raise the max HP later. A gauge tied to the damage count would need new art for each max HP; a gauge of the damage share works for any max HP with the same ten tags. The user chose "destroyed at 0 HP" over keeping the 4 hits of the Pyxel game, so max HP means what it says.
+
+**How to apply.** Change the max HP only on the house's `HouseDamage`, never with a second constant. The code knows the number of gauge levels (10); a new level count is a new set of tags and one constant. The gauge file is separate from `house.aseprite`, so the house frames and the gauge frames are tuned on their own.

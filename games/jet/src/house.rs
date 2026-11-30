@@ -1,8 +1,9 @@
 //! The house in the centre of the field. Its lower three rows block; the top row (roof and chimney) is passable, as
 //! in the Pyxel game (`SPEC.md` section 5).
 //!
-//! Damage is Spinner hits minus heals, 0 to 3; the 4th hit destroys the house (`SPEC.md` section 7). A gauge drawn
-//! over the house shows the damage (`adr-jt19`). The house plays `Hurt` or `Heal` once and pulses on each change.
+//! Damage is Spinner hits minus heals, one HP each. The house is destroyed when the damage reaches its max HP
+//! (`SPEC.md` section 7). A gauge drawn over the house shows the damage as a part of the max HP in ten levels
+//! (`adr-jt19`, `adr-jt21`). The house plays `Hurt` or `Heal` once and pulses on each change.
 
 use bevy::prelude::*;
 use bevy_aseprite_ultra::prelude::{AnimationEvents, AnimationRepeat, AseAnimation};
@@ -17,6 +18,11 @@ const ART: &str = "art/house.aseprite";
 const IDLE: &str = "Idle";
 const HURT: &str = "Hurt";
 const HEAL: &str = "Heal";
+/// The gauge over the house: tags `Damage_1` to `Damage_<GAUGE_LEVELS>`.
+const GAUGE_ART: &str = "art/house_damage.aseprite";
+const GAUGE_LEVELS: u32 = 10;
+/// The house's max HP at the start. A power-up may raise it later.
+const START_MAX_HP: u8 = 3;
 /// The house footprint in cells.
 const SIZE: i32 = 4;
 /// Rows of the footprint that block, counted from the bottom.
@@ -32,34 +38,47 @@ pub struct House;
 #[derive(Component)]
 struct Gauge;
 
-/// The house's damage: 0 to 3, and 4 when destroyed.
-#[derive(Component, Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub struct HouseDamage(u8);
+/// The house's damage in HP, from 0 up to `max_hp`, where it is destroyed.
+#[derive(Component, Clone, Copy, Debug, PartialEq, Eq)]
+pub struct HouseDamage {
+    damage: u8,
+    max_hp: u8,
+}
 
-/// The hit that destroys the house.
-const DESTROYED: u8 = 4;
+impl Default for HouseDamage {
+    fn default() -> Self {
+        HouseDamage {
+            damage: 0,
+            max_hp: START_MAX_HP,
+        }
+    }
+}
 
 impl HouseDamage {
-    pub fn level(self) -> u8 {
-        self.0
+    pub fn damage(self) -> u8 {
+        self.damage
     }
 
     #[cfg(test)]
-    pub fn at(level: u8) -> Self {
-        HouseDamage(level)
+    pub fn new(damage: u8, max_hp: u8) -> Self {
+        HouseDamage { damage, max_hp }
+    }
+
+    pub fn destroyed(self) -> bool {
+        self.damage >= self.max_hp
     }
 
     /// Damaged and still standing: a heal charge can be spent on it.
     pub fn can_heal(self) -> bool {
-        (1..DESTROYED).contains(&self.0)
+        self.damage > 0 && !self.destroyed()
     }
 
     /// One hit. False when the house was already destroyed and nothing changed.
     fn hit(&mut self) -> bool {
-        if self.0 >= DESTROYED {
+        if self.destroyed() {
             return false;
         }
-        self.0 += 1;
+        self.damage += 1;
         true
     }
 
@@ -68,19 +87,24 @@ impl HouseDamage {
         if !self.can_heal() {
             return false;
         }
-        self.0 -= 1;
+        self.damage -= 1;
         true
     }
 
-    /// The gauge tag for this damage, or None when the gauge is hidden.
-    fn gauge_tag(self) -> Option<&'static str> {
-        match self.0 {
-            0 => None,
-            1 => Some("Damage_1"),
-            2 => Some("Damage_2"),
-            _ => Some("Damage_3"),
+    /// The gauge level, 1 to `GAUGE_LEVELS`: the damage as a part of the max HP, to the nearest level, and at least 1
+    /// when damaged. None (the gauge hidden) at no damage.
+    fn gauge_level(self) -> Option<u32> {
+        if self.damage == 0 {
+            return None;
         }
+        let (damage, max_hp) = (u32::from(self.damage), u32::from(self.max_hp.max(1)));
+        let nearest = (2 * GAUGE_LEVELS * damage + max_hp) / (2 * max_hp);
+        Some(nearest.clamp(1, GAUGE_LEVELS))
     }
+}
+
+fn gauge_tag(level: u32) -> String {
+    format!("Damage_{level}")
 }
 
 /// An enemy hit the house.
@@ -107,7 +131,7 @@ pub struct HouseChanged {
     pub at: Vec2,
 }
 
-/// The 4th hit: the house is destroyed. Sent once. Game over comes with step 6 of the port.
+/// The hit that takes the last HP: the house is destroyed. Sent once.
 #[derive(Message, Clone, Copy, Debug)]
 pub struct HouseDestroyed;
 
@@ -157,23 +181,23 @@ fn change_damage(
         if !damage.hit() {
             continue;
         }
-        info!("house: hit by {:?}, damage {}", hit.by, damage.level());
+        info!("house: hit by {:?}, damage {}", hit.by, damage.damage());
         changed.write(HouseChanged {
             change: Change::Hurt,
-            damage: damage.level(),
+            damage: damage.damage(),
             at,
         });
-        if damage.level() == DESTROYED {
+        if damage.destroyed() {
             info!("house: destroyed");
             destroyed.write(HouseDestroyed);
         }
     }
     for _ in heals.read() {
         if damage.heal() {
-            info!("house: healed, damage {}", damage.level());
+            info!("house: healed, damage {}", damage.damage());
             changed.write(HouseChanged {
                 change: Change::Healed,
-                damage: damage.level(),
+                damage: damage.damage(),
                 at,
             });
         }
@@ -203,9 +227,9 @@ fn show_damage(
     ase.animation.play(tag, AnimationRepeat::Count(0));
     commands.entity(house).insert(Pulse::default());
     for (mut gauge, mut visibility) in &mut gauges {
-        match damage.gauge_tag() {
-            Some(tag) => {
-                gauge.animation.play_loop(tag);
+        match damage.gauge_level() {
+            Some(level) => {
+                gauge.animation.play_loop(gauge_tag(level));
                 *visibility = Visibility::Inherited;
             }
             None => *visibility = Visibility::Hidden,
@@ -269,7 +293,7 @@ pub fn spawn_house(mut commands: Commands, server: Res<AssetServer>, house: Res<
             DrawNextToParent::Above,
             Visibility::Hidden,
             Transform::default(),
-            tag_sprite(&server, ART, "Damage_1"),
+            tag_sprite(&server, GAUGE_ART, gauge_tag(1)),
         ));
 }
 
@@ -291,39 +315,70 @@ mod tests {
     }
 
     #[test]
-    fn each_hit_adds_one_damage_up_to_destroyed_and_a_destroyed_house_takes_no_more() {
-        let mut damage = HouseDamage::default();
-        let levels: Vec<(bool, u8)> = (0..5).map(|_| (damage.hit(), damage.level())).collect();
-        assert_eq!(
-            levels,
-            [(true, 1), (true, 2), (true, 3), (true, 4), (false, 4)]
-        );
+    fn each_hit_adds_one_damage_up_to_the_max_hp_and_a_destroyed_house_takes_no_more() {
+        for max_hp in [3, 5] {
+            let mut damage = HouseDamage::new(0, max_hp);
+            let hits: Vec<(bool, u8, bool)> = (0..=max_hp)
+                .map(|_| (damage.hit(), damage.damage(), damage.destroyed()))
+                .collect();
+            let mut expected: Vec<(bool, u8, bool)> =
+                (1..=max_hp).map(|hp| (true, hp, hp == max_hp)).collect();
+            expected.push((false, max_hp, true));
+            assert_eq!(hits, expected, "max HP {max_hp}");
+        }
+    }
+
+    #[test]
+    fn the_house_starts_undamaged_at_the_start_max_hp() {
+        assert_eq!(HouseDamage::default(), HouseDamage::new(0, 3));
     }
 
     #[test]
     fn a_heal_takes_one_damage_off_never_below_zero_and_never_on_a_destroyed_house() {
         assert_eq!(
-            [0, 1, 2, 3, 4].map(|level| HouseDamage(level).can_heal()),
-            [false, true, true, true, false]
+            [0, 1, 2, 3, 4].map(|damage| HouseDamage::new(damage, 3).can_heal()),
+            [false, true, true, false, false]
         );
-        for (level, healed, after) in [(0, false, 0), (1, true, 0), (3, true, 2), (4, false, 4)] {
-            let mut damage = HouseDamage(level);
-            assert_eq!((damage.heal(), damage.level()), (healed, after), "{level}");
+        assert_eq!(
+            [0, 1, 4, 5].map(|damage| HouseDamage::new(damage, 5).can_heal()),
+            [false, true, true, false]
+        );
+        for (damage, max_hp, healed, after) in [
+            (0, 3, false, 0),
+            (1, 3, true, 0),
+            (2, 3, true, 1),
+            (3, 3, false, 3),
+            (4, 5, true, 3),
+        ] {
+            let mut house = HouseDamage::new(damage, max_hp);
+            assert_eq!(
+                (house.heal(), house.damage()),
+                (healed, after),
+                "{damage} of {max_hp}"
+            );
         }
     }
 
     #[test]
-    fn the_gauge_is_hidden_at_no_damage_and_shows_each_level() {
+    fn the_gauge_shows_the_nearest_tenth_of_the_max_hp_and_is_hidden_at_no_damage() {
+        let levels = |max_hp: u8, damages: &[u8]| -> Vec<Option<u32>> {
+            damages
+                .iter()
+                .map(|&damage| HouseDamage::new(damage, max_hp).gauge_level())
+                .collect()
+        };
+        assert_eq!(levels(3, &[0, 1, 2, 3]), [None, Some(3), Some(7), Some(10)]);
+        // A half rounds up: 1 of 4 is 2.5, 3 of 4 is 7.5.
         assert_eq!(
-            [0, 1, 2, 3, 4].map(|level| HouseDamage(level).gauge_tag()),
-            [
-                None,
-                Some("Damage_1"),
-                Some("Damage_2"),
-                Some("Damage_3"),
-                Some("Damage_3")
-            ]
+            levels(4, &[1, 2, 3, 4]),
+            [Some(3), Some(5), Some(8), Some(10)]
         );
+        // Less than half a level still shows the first level.
+        assert_eq!(
+            levels(30, &[1, 2, 4, 5, 30]),
+            [Some(1), Some(1), Some(1), Some(2), Some(10)]
+        );
+        assert_eq!(gauge_tag(7), "Damage_7");
     }
 
     #[test]

@@ -19,6 +19,8 @@ Source brief: `~/Dark/pyxel/games/jet/BRIEF-port.md` (outside this repo). Step 0
 
 **Step 5 is done and committed (2026-11-29, `48974b4`), then the particles were made more spectacular after play testing: layered effects at 1:1 pixel size, a light ice dusting for the house hit, and new particle frames drawn by Claude and accepted by the user (`particles.aseprite`, `Blood`, `Ice`, `Heal`).** Kit `DrawNextToParent` (`adr-x65`) committed in `cbe15bd`. Jet: `combat.rs` (attack zone swept over the frame, `adr-jt20`; kills; `Kills`; heal charge and `Charged` overlay), `house.rs` (`HouseDamage`, gauge, `Hurt`/`Heal`, pulse, `HouseDestroyed` sent once, nothing else happens yet: game over is step 6), `effects.rs` and `assets/effects/*.particle.ron` (first values; the user tunes them), `PlayerStats` and `Travel` in `player.rs`. Scripted runs seen: a kill (blood, overlay), a hit (gauge 1), a heal (gauge gone, `Heal`, particles), a charged bump at an undamaged house (charge kept, ran out at 2.0 s), 4 hits (destroyed). Not seen: the pulse and the `Hurt` frames (too fast for a screenshot), the feel. **Next: step 6.** Q9 is answered: the user draws the colour states as tags (`adr-jt19`). Agree the tag names with the user and list them in `art-tags.md` before the code plays them.
 
+**Before step 7 (2026-11-30, not committed yet): house max HP and a ten-level gauge** (`adr-jt21`). The gauge is its own file, `house_damage.aseprite` (`Damage_1` to `Damage_10`, the `outline` layer), split out of `house.aseprite`. `HouseDamage` has `damage` and `max_hp` (3 at the start); the house is destroyed at 0 HP, so the 3rd hit now ends the game (was the 4th). The gauge plays the level nearest to damage ÷ max HP × 10. Seen in a scripted run: `Damage_3` after 1 hit, `Damage_7` after 2, game over on the 3rd. The rule stays as it is for now; step 8b revisits the indicator (the user may pick a different one).
+
 **Step 6 is done, play tested by the user, committed and pushed (2026-11-29). Next: step 7 (swarm: flow field and spreading; ask Q8 before any kit change).** `hud.rs` (stopwatch `MM:SS.tt`, kills, icons at the left of the bar), `flow.rs` (kit `AppFlowPlugin` in `Playing`, `Escape` pause with "PAUSED", `GameplaySet`, game over with frozen game time and a screen, `Enter` restarts through the F1 reload path; `reset_counts` in the map `load` hook). Kit: script keys `enter` and `space`. Fonts DSEG7 and DSEG14 Classic Bold (OFL). Seen in scripted runs: the HUD, a kill counted, pause, game over after 4 hits, the screen 6 s later, the restart (time and kills at zero, new house). Two early runs gave all-black screenshots after game over; undisturbed runs did not, and the user had touched the window then. Not seen in the user's play test.
 
 **Settled 2026-11-29: the house damage is a gauge overlay** (`adr-jt19`). The user added a `damage` layer and the ping-pong tags `Damage_1` to `Damage_3` to `house.aseprite`. A throwaway test (a child sprite of the house looping `Damage_3`) showed it lines up with the house and animates; the user accepted it as the mechanism for step 5, and the test code was removed. The heal charge uses the same technique: the user drew `Charged` (frames 11–12, a looping teal sparkle) in `player.aseprite`, played on a child sprite while charged (replaces `IdleCharged` and `MoveCharged`). **All art for step 5 is drawn** (2026-11-29): the gauge, the `Charged` overlay, and `Blood`, `Debris`, `Heal` in `particles.aseprite` (one frame each; `art-tags.md`).
@@ -67,7 +69,7 @@ Record each one as an ADR in `games/jet/docs/adr.md` (prefix `jt`) in step 0.
 | Palette | A new Jet palette (Q1, 2026-11-26). Sprites stay white line art on a black background. **Changed 2026-11-28: black line art on snow (`#F4F8FB`, index 14), and the user will give the sprites a more 3D look over time, by hand (`adr-jt5`).** The palette starts with the colours the game recolours to: white, black, and the feedback colours of the brief (grey for dying, magenta-red for the kill X and damage level 2, pink for damage level 1, purple for damage level 3, teal-green for the heal charge). More colours are agreed when particles and other effects are added. |
 | Map | A text map file in the kit format (`map-files.md`), like Long Way. A dynamic forest comes later, and then the map stops being only a file. |
 | Enemies | Real path finding, so Spinners go around trees. Spreading (not stacking) is wanted. A flow field is explored during the port. |
-| Game over | On the 4th hit the house is destroyed: play stops, a screen shows the survival time, and a key restarts. |
+| Game over | On the 4th hit (since 2026-11-30: when the house's HP reaches 0, `adr-jt21`) the house is destroyed: play stops, a screen shows the survival time, and a key restarts. |
 | HUD | Survival time and kill count. No house HP readout (the house colour shows the damage). |
 | Title screen | None in the port. |
 | Kit patterns | The player and the enemies use the kit patterns correctly from the start (`Mover`, strategies, `HitBox`, `Rng`, `layers.rs`, `fx`, `AppState`, `ScriptPlugin`, debug tools). |
@@ -228,6 +230,36 @@ Pencil in the shape of each future feature, with no gameplay yet. Each stub comp
 - Pickups: a `PickupKind` enum (for example `ClearScreen`) with the kit `Collectable`, and a pickup director that does not spawn anything yet.
 - Power-ups: `PlayerStats` (speed, attack zone size) as the one place that power-ups change. A `PowerUp` enum with no variants built.
 - Dynamic forest: a `ForestChanged` path. Spawning or removing a tree at run time rebuilds the collision world and the nav grid. Prove it with one script command (remove a tree, a Spinner then walks through the gap).
+
+### 8b. Revisit the house damage indicator
+
+Decided 2026-11-30: keep the current gauge rule until here, then look at it again. The user may choose an entirely different visual indicator, so ask before any change.
+
+The current rule (`adr-jt21`): level = damage ÷ max HP × 10, to the nearest level (a half rounds up), at least 1 while damaged, none at 0. The tags are `Damage_1` to `Damage_10` in `house_damage.aseprite`. The problem: the hit that destroys the house always gives `Damage_10`, and the game-over screen covers it at once. So the player never sees `Damage_10`, and at small max HP most tags are never used.
+
+Current rule (the destroying hit in bold):
+
+| Max HP | 1 | 2 | 3 | 4 | 5 | 6 | Tags never used |
+|---|---|---|---|---|---|---|---|
+| 3 | 3 | 7 | **10** | | | | 1, 2, 4, 5, 6, 8, 9 |
+| 4 | 3 | 5 | 8 | **10** | | | 1, 2, 4, 6, 7, 9 |
+| 5 | 2 | 4 | 6 | 8 | **10** | | 1, 3, 5, 7, 9 |
+| 6 | 2 | 3 | 5 | 7 | 8 | **10** | 1, 4, 6, 9 |
+
+Other rounding methods change a level by at most 1, and only where 10 × damage ÷ max HP is not whole (max HP 5 is the same for all). Down (floor) keeps the gauge lower: max HP 3 gives 3, 6; max HP 4 gives 2, 5, 7; max HP 6 gives 1, 3, 5, 6, 8. Up (ceiling) keeps it higher: max HP 3 gives 4, 7; max HP 6 gives 2, 4, 5, 7, 9. Half to even differs only at max HP 4 (2, 5, 8). Rounding does not fix the unseen `Damage_10`.
+
+A `Damage_9` scale that was looked at: level = 9 × damage ÷ (max HP − 1), nearest, half up, at least 1. The last damage before destruction is always `Damage_9`; the destroying hit stays `Damage_10`.
+
+| Max HP | 1 | 2 | 3 | 4 | 5 | 6 | Seen while playing |
+|---|---|---|---|---|---|---|---|
+| 3 | 5 | 9 | **10** | | | | 5, 9 |
+| 4 | 3 | 6 | 9 | **10** | | | 3, 6, 9 |
+| 5 | 2 | 5 | 7 | 9 | **10** | | 2, 5, 7, 9 |
+| 6 | 2 | 4 | 5 | 7 | 9 | **10** | 2, 4, 5, 7, 9 |
+
+Trade-offs: the player always sees `Damage_9` before the end, but the first hit looks worse at small max HP (`Damage_5` at max HP 3). `Damage_1` is used only from max HP 10. The steps stay uneven. Rejected: forcing the first hit to `Damage_1` and the last standing hit to `Damage_9` (at max HP 3 it jumps from 1 to 9).
+
+Inputs for the choice: how high max HP can go with power-ups (step 8 `PlayerStats` or a house stat), and whether the indicator must show the HP left exactly (for example one mark per HP) or only a rough share.
 
 ### 9. Final check
 
