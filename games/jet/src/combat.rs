@@ -32,10 +32,6 @@ pub struct Kills(pub u32);
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Hitter {
     Player,
-    #[cfg_attr(
-        not(test),
-        expect(dead_code, reason = "the star burst comes in step 8 part 5")
-    )]
     Star,
 }
 

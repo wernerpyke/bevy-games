@@ -6,7 +6,7 @@ A projectile flies in a straight line over the ground, or along a thrown path wi
 
 ## Status
 
-`crates/game-kit/src/projectile.rs`, used by R-Town (`adr-rt11`) and Long Way (the fireball, and the volcano's thrown shots). Decisions: `adr-x21`, `adr-x27`, `adr-x54` (thrown path), `adr-x55` (hit message, no targets). Ready to share. R-Town reads `ProjectileHit` to remove enemies.
+`crates/game-kit/src/projectile.rs`, used by R-Town (`adr-rt11`), Long Way (the fireball, and the volcano's thrown shots) and Jet (the star burst, `games/jet/src/stars.rs`: a burst from inside the house with `ignoring`, and a dead enemy stops being a `ProjectileTarget` through an observer on its `Dead` marker). Decisions: `adr-x21`, `adr-x27`, `adr-x54` (thrown path), `adr-x55` (hit message, no targets). Ready to share. R-Town reads `ProjectileHit` to remove enemies.
 
 ## Terms
 

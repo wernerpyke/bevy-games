@@ -272,7 +272,7 @@ pub fn solid_cells(anchor: IVec2) -> impl Iterator<Item = IVec2> {
 }
 
 /// The blocked area of a house whose footprint has its bottom left cell at `anchor`.
-fn blocked_area(anchor: IVec2, cell_size: f32) -> Rect {
+pub(crate) fn blocked_area(anchor: IVec2, cell_size: f32) -> Rect {
     let min = cell_corner(anchor, cell_size);
     Rect::from_corners(
         min,

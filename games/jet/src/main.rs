@@ -13,6 +13,7 @@ mod pickup;
 mod player;
 mod ricochet;
 mod spawning;
+mod stars;
 mod swarm;
 
 use bevy::prelude::*;
@@ -80,6 +81,7 @@ fn main() {
             game_kit::rng::RngPlugin { env_prefix: "JET" },
             game_kit::spawner::SpawnerPlugin,
             game_kit::fx::FxPlugin,
+            game_kit::projectile::ProjectilePlugin,
         ))
         .add_plugins((
             map::MapPlugin,
@@ -94,8 +96,11 @@ fn main() {
             hud::HudPlugin,
             perf::PerfPlugin,
             swarm::SwarmPlugin,
+        ))
+        .add_plugins((
             ricochet::RicochetPlugin,
             pickup::PickupPlugin,
+            stars::StarsPlugin,
         ))
         .run();
 }

@@ -397,7 +397,7 @@ Each part ends with `lint`, `test` (the changed crates), a scripted run with `--
 2. Jet: enemy HP, the hit check (player zone, one hit per sweep), `balance.md`. Done 2026-12-01.
 3. Jet: size-class fields, the slime (spawn share, targets, ricochet). Done 2026-12-01, with the facing flip (the user) and spawn places per body width (the user chose this over moving a slime after the spawner picked a cut-off place, and to keep the map; `adr-jt23`). The ricochet stays in Jet: roadmap `rm103`. After the user's play test: the ricochet flies at 40 cells/s for 20 cells, bouncing, with a spin and the animation paused (b8 changed, b9 added).
 4. Jet: pickups, the spawn pool, the shockwave power-up. Done 2026-12-01 (`adr-jt24`): every 12 s, 50/50, at least 6 cells from the house; the shockwave sprite is stretched; the script command refuses forest and house cells (the user saw a test star on the house). After the play test: the shockwave power-up and stacking work; each pickup expires after 10 s.
-5. Jet: the star burst.
+5. Jet: the star burst. Done 2026-12-01: `stars.rs`, kit `ProjectilePlugin`, enemies are `ProjectileTarget` until they die (an observer on `Dead`); `HouseStats::stars` 10.
 6. Jet: the forest stub, the SPEC, the roadmap item.
 
 ### 8b. Revisit the house damage indicator

@@ -10,6 +10,7 @@ use game_kit::animation::tag_sprite;
 use game_kit::depth::DepthSort;
 use game_kit::hitbox::HitBox;
 use game_kit::movement::{MoveGoal, MoveState, Stunned};
+use game_kit::projectile::ProjectileTarget;
 use game_kit::rng::GameRng;
 use game_kit::spawner::{SpawnRequest, SpawnedBy};
 
@@ -294,6 +295,8 @@ fn spawn_enemies(
             Enemy,
             kind,
             EnemyHp(kind.hp()),
+            // Stars hit it (`stars.rs`); it stops being a target when it dies.
+            ProjectileTarget,
             SpawnedBy(request.spawner),
             kind.hit_box(),
             RaidHouse { target },

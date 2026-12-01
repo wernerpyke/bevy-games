@@ -12,7 +12,7 @@ Values: `enemy.rs` (`EnemyKind`: speed, HP, hit box), `player.rs` (`SPEED`, `Pla
 |---|---|---|---|
 | b1 | **A Spinner dies from one hit.** | 2026-12-01 | `b1_a_spinner_dies_from_one_hit` in `enemy.rs` |
 | b2 | **A slime needs exactly two hits. One sweep of the attack zone never gives two.** | 2026-12-01 | `b2_a_slime_needs_exactly_two_hits` in `enemy.rs`; the sweep: `b2_one_sweep_hits_an_enemy_once_and_after_it_has_left_the_zone_it_can_be_hit_again` in `combat.rs` |
-| b3 | **A star hit is the same as a player hit.** | 2026-12-01 | Step 8 part 5 |
+| b3 | **A star hit is the same as a player hit.** | 2026-12-01 | `b3_a_star_that_reaches_an_enemy_hits_it_as_the_player_would` in `stars.rs`: a star sends the same `EnemyHit` as the zone, which `apply_hits` in `combat.rs` applies |
 | b4 | **Every enemy deals 1 damage to the house.** | 2026-12-01 | By hand: `HouseHit` has no amount, and each one is 1 damage (`house.rs`). Check it when an enemy kind is added |
 | b5 | **A player kill gives one kill and one heal charge. A star kill gives one kill and no heal charge. A hit that does not kill gives neither.** | 2026-12-01 | `b5_a_player_kill_gives_the_heal_charge_and_a_star_kill_does_not` and, for a hit that does not kill, the b2 test in `combat.rs` |
 | b6 | **A shockwave power-up adds exactly 1 cell to the width of the attack zone, for its own 30 s; power-ups stack.** | 2026-12-01 | `b6_each_shockwave_power_up_adds_one_cell_for_its_own_30_seconds` in `pickup.rs` |

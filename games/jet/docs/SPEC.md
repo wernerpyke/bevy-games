@@ -168,7 +168,7 @@ The player collects a pickup by sweeping the attack zone over it (the zone of th
 
 | Kind | Art | Effect |
 |---|---|---|
-| Star | `pickup_star.aseprite` | The house launches a burst of stars (step 8 part 5). |
+| Star | `pickup_star.aseprite` | The house launches a burst of 10 stars (`HouseStats::stars`; a later power-up raises it) from the middle of its solid rows, evenly round a circle from a random start angle, at the player's speed (30 cells/s). Each star is a kit projectile and shows one random still frame of the art. A star that reaches an enemy gives it the same hit as the player's zone (b3), from the star's point (so a slime ricochets away from it), and is gone; a tree or the map edge removes it. A star kill counts in the HUD but gives no heal charge (b5). Dead enemies are not targets. `src/stars.rs`. |
 | Shockwave | `power_shockwave.aseprite` | The attack zone is 1 cell wider for 30 s of game time (b6). Each one has its own 30 s; they stack (3, 4, 5 cells, ...), with no cap. The shockwave sprite is stretched to the width. No HUD shows it. |
 
 Script command: `pickup:<star|shockwave>:<column>:<row>` (rows from the top) puts one on a free field cell, also near the house; a forest or house cell is refused with a warning.
