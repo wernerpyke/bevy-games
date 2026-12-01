@@ -10,6 +10,7 @@ use game_kit::script::ScriptCommand;
 use game_kit::spawner::{SpawnPlaces, SpawnRequest, Spawner};
 
 use crate::camera::CELL_SIZE;
+use crate::enemy::EnemyKind;
 use crate::forest::forest_grid;
 use crate::map::{CurrentMap, SIDE_FOREST_COLUMNS, cell_corner};
 
@@ -17,8 +18,23 @@ use crate::map::{CurrentMap, SIDE_FOREST_COLUMNS, cell_corner};
 const LEVEL_SECONDS: f32 = 10.0;
 /// The script command that jumps to a level: `level:<n>`.
 pub const LEVEL_COMMAND: &str = "level";
-/// The script command that spawns one Spinner on a cell: `spinner:<column>:<row>[:<target>]`.
+/// The script commands that spawn one enemy on a cell: `spinner:<column>:<row>[:<target>]` and the same for `slime`.
 pub const SPINNER_COMMAND: &str = "spinner";
+pub const SLIME_COMMAND: &str = "slime";
+
+/// The first level at which slimes spawn, and their share of the enemies spawned from then on. First values, tuned by
+/// play (the user, 2026-12-01).
+const SLIME_FIRST_LEVEL: u32 = 3;
+const SLIME_SHARE: f32 = 0.2;
+
+/// The kind of one spawned enemy at `level`, from a `roll` in 0 to 1.
+pub fn pick_kind(level: u32, roll: f32) -> EnemyKind {
+    if level >= SLIME_FIRST_LEVEL && roll < SLIME_SHARE {
+        EnemyKind::Slime
+    } else {
+        EnemyKind::Spinner
+    }
+}
 
 /// The settings of one level. Worked out from the level number in whole hundredths and tenths, so float noise
 /// cannot change the table of `SPEC.md` section 8.
@@ -59,7 +75,7 @@ pub struct SpawningPlugin;
 impl Plugin for SpawningPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<Director>()
-            .add_systems(Update, ((jump_level, level_up).chain(), spawn_spinner));
+            .add_systems(Update, ((jump_level, level_up).chain(), spawn_one));
     }
 }
 
@@ -76,6 +92,18 @@ pub(crate) fn edge_cells(grid: &CellGrid, first: i32, last: i32) -> [Vec<IVec2>;
         free((0..=top).map(|y| IVec2::new(first, y)).collect()),
         free((0..=top).map(|y| IVec2::new(last, y)).collect()),
     ]
+}
+
+/// The spawn feet points of a one-cell enemy, one group per field edge: the bottom middle of each free edge cell of
+/// the forest `grid`.
+pub(crate) fn edge_feet(grid: &CellGrid) -> [Vec<Vec2>; 4] {
+    let last = grid.size().x - 1 - SIDE_FOREST_COLUMNS;
+    edge_cells(grid, SIDE_FOREST_COLUMNS, last).map(|cells| {
+        cells
+            .into_iter()
+            .map(|cell| cell_corner(cell, CELL_SIZE) + Vec2::new(CELL_SIZE / 2.0, 0.0))
+            .collect()
+    })
 }
 
 /// Draws a gap from the range of `difficulty`.
@@ -97,13 +125,7 @@ pub fn spawn_spawner(
             return;
         }
     };
-    let last = grid.size().x - 1 - SIDE_FOREST_COLUMNS;
-    let groups = edge_cells(&grid, SIDE_FOREST_COLUMNS, last).map(|cells| {
-        cells
-            .into_iter()
-            .map(|cell| cell_corner(cell, CELL_SIZE) + Vec2::new(CELL_SIZE / 2.0, 0.0))
-            .collect::<Vec<_>>()
-    });
+    let groups = edge_feet(&grid);
     *director = Director::default();
     let difficulty = Difficulty::at(0);
     let gap = draw_gap(&difficulty, &mut rng);
@@ -151,15 +173,21 @@ fn level_up(
     }
 }
 
-/// The script command `spinner:<column>:<row>[:<target>]`: one Spinner on a map cell (rows from the top, as in the
-/// map file and the F3 grid), walking to target 0 to 3 of `enemy::target_feet`, or a random one.
-fn spawn_spinner(
+/// The script commands `spinner:<column>:<row>[:<target>]` and `slime:...`: one enemy of that kind on a map cell (rows
+/// from the top, as in the map file and the F3 grid), walking to target 0 to 3 of `enemy::target_feet_for`, or a
+/// random one. A slime is moved to the nearest place where its body fits.
+fn spawn_one(
     mut commands: MessageReader<ScriptCommand>,
     map: Option<Res<CurrentMap>>,
     spawners: Query<Entity, With<FieldSpawner>>,
     mut requests: MessageWriter<SpawnRequest>,
 ) {
-    for command in commands.read().filter(|c| c.name == SPINNER_COMMAND) {
+    for command in commands.read() {
+        let kind = match command.name.as_str() {
+            SPINNER_COMMAND => EnemyKind::Spinner,
+            SLIME_COMMAND => EnemyKind::Slime,
+            _ => continue,
+        };
         let numbers: Vec<Option<i32>> = command.args.iter().map(|a| a.parse().ok()).collect();
         let (cell, target) = match numbers.as_slice() {
             [Some(x), Some(row)] => (IVec2::new(*x, *row), None),
@@ -168,8 +196,8 @@ fn spawn_spinner(
         };
         let (Some(map), Ok(spawner), true) = (map.as_ref(), spawners.single(), cell.x >= 0) else {
             warn!(
-                "spawning: `spinner:<column>:<row>[:<target>]` got {:?}",
-                command.args
+                "spawning: `{}:<column>:<row>[:<target>]` got {:?}",
+                command.name, command.args
             );
             continue;
         };
@@ -177,11 +205,11 @@ fn spawn_spinner(
         let position = cell_corner(cell, CELL_SIZE) + Vec2::new(CELL_SIZE / 2.0, 0.0);
         let target = target.map(|t| t.to_string());
         let params = match &target {
-            Some(t) => Params::from_pairs(&[("target", t)]),
-            None => Params::default(),
+            Some(t) => Params::from_pairs(&[("kind", kind.name()), ("target", t.as_str())]),
+            None => Params::from_pairs(&[("kind", kind.name())]),
         };
         info!(
-            "spawning: script Spinner at cell {:?} (feet {position}), target {target:?}",
+            "spawning: script {kind:?} at cell {:?} (feet {position}), target {target:?}",
             command.args
         );
         requests.write(SpawnRequest {
@@ -243,6 +271,27 @@ mod tests {
                 },
                 "level {level}"
             );
+        }
+    }
+
+    #[test]
+    fn slimes_spawn_from_their_first_level_at_their_share() {
+        for level in [0, SLIME_FIRST_LEVEL - 1] {
+            assert_eq!(pick_kind(level, 0.0), EnemyKind::Spinner, "level {level}");
+        }
+        for level in [SLIME_FIRST_LEVEL, SLIME_FIRST_LEVEL + 40] {
+            assert_eq!(pick_kind(level, 0.0), EnemyKind::Slime, "level {level}");
+            assert_eq!(
+                pick_kind(level, SLIME_SHARE - 0.001),
+                EnemyKind::Slime,
+                "level {level}"
+            );
+            assert_eq!(
+                pick_kind(level, SLIME_SHARE),
+                EnemyKind::Spinner,
+                "level {level}"
+            );
+            assert_eq!(pick_kind(level, 0.99), EnemyKind::Spinner, "level {level}");
         }
     }
 

@@ -103,6 +103,14 @@ Open (ask the user what each screen shows before inventing it):
 - **The overlay mode:** the HUD over a full-window game view. It is computed and tested but not used; its transparent root and picking need a try. A `ViewportNode` spike if one UI tree for all modes is wanted (not checked on wasm).
 - Mouse to world must use the game viewport in every mode.
 
+### rm103. Move Jet mechanics to the kit when a second game needs them (priority 70)
+
+Goal: general mechanics that Jet built stay in Jet until a second game needs them (`adr-x12`), then move to `game-kit` with their tests (`adr-w7`). Ask the user before each move. Candidates:
+- **The swarm follower** (`games/jet/src/swarm.rs`, `adr-x66`): the steering system, the fields resource and its rebuild, separation by body width, the large-body fit, and the F3 arrow view. The module comment lists the parts. The pure core is already in the kit (`flow_field`, `steering`, `adr-x67`).
+- **The ricochet** (`games/jet/src/ricochet.rs`, step 8 of `PLAN-jet-port.md`): a body launched along a direction until the leading side of its box meets a blocked area or the map edge. Its pure core (`fly`, `leading_points`, `ricochet_direction`) is plain Rust and would sit next to `collision::ray_distance`. The plugin is tied to Jet types (`EnemyHurt`, `EnemyKind::ricochets`, `Swarmer`, the `Move_Damaged` tag). A kit version needs a message or component for "launch this body", and a hook for the end of the flight. Long Way's knockback (the ice ring's push, the tornado's bump) is the likely second user: compare it before designing the kit API.
+
+Considerations: move the pure core first (as `adr-x66` did), and only then a plugin, when the second game shows which parts it needs.
+
 ### rm102. Kit module structure (priority 80)
 
 Goal: each kit helper lives next to its job, so Claude finds it and no module writes it again. From the kit review of 2026-11 (item 19, not part of its five steps), checked against the code on 2026-11-25:

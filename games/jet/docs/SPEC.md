@@ -95,12 +95,19 @@ Trees, the house, enemies and the player are one world layer, sorted by their fe
 
 ## 6. Enemies
 
-One kind now: the **Spinner**. More kinds come later (section 12).
+Two kinds (the `EnemyKind` table in `src/enemy.rs`; rules in `balance.md`):
+
+| Kind | Body | HP | Speed | First hit | Art |
+|---|---|---|---|---|---|
+| **Spinner** | 1 × 1 cell | 1 | 3.75 cells/s | Dies | `spinner.aseprite` |
+| **Slime** (step 8, 2026-12-01) | 2 × 2 cells | 2 | 1.875 cells/s, half the Spinner's (b7) | Ricochets (below), then loops `Move_Damaged`; the second hit kills | `slime.aseprite`, art faces right, flipped while it moves left |
 
 ### Spawning
 
-- Each spawn puts a group of Spinners on the map. Each Spinner starts on a random free cell of a random field edge: the top row, the bottom row, or the field column next to the left or right forest (equal chance per edge). The kit spawner picks the cell and skips forest cells (`adr-jt18`, `adr-x63`).
-- Each Spinner picks one of four target points next to the house at random. Relative to the house's top-left cell (x right, y down): left side (−1, +1), right side (+4, +1), below left (0, +4), below right (+3, +4). The brief has (+4, +4) for below right, which touches the house only at a corner; the port uses the cell under the bottom right cell, so every target touches a wall (`adr-jt17`). The feet go at the bottom middle of the target cell, so the sprite fills the cell.
+- Each spawn puts a group of enemies on the map. Each enemy's kind comes from the level: from level 3, each one is a slime with a chance of 20% (first values, tuned by play; `pick_kind` in `src/spawning.rs`).
+- A Spinner starts on a random free cell of a random field edge: the top row, the bottom row, or the field column next to the left or right forest (equal chance per edge). The kit spawner picks the cell and skips forest cells (`adr-jt18`, `adr-x63`).
+- A slime starts at a random place of its own list, again with an equal chance per edge. The list is rebuilt with the flow fields: each edge cell, moved in by at most 2 cells so the body fits, and kept only if the body can reach the house from there. Edges joined to the house only by gaps too narrow for the slime have no place (on map 1: most of the top edge, and the pockets top left and at the bottom; the user chose to keep the map, 2026-12-01). With no place at all, a Spinner spawns instead and a warning is logged.
+- Each enemy picks one of four target points next to the house at random. For a Spinner, relative to the house's top-left cell (x right, y down): left side (−1, +1), right side (+4, +1), below left (0, +4), below right (+3, +4). The brief has (+4, +4) for below right, which touches the house only at a corner; the port uses the cell under the bottom right cell, so every target touches a wall (`adr-jt17`). The feet go at the bottom middle of the target cell, so the sprite fills the cell. A larger body's targets put its body against the house: beside it, the body's middle on the second house row from the top; below it, the body lined up with the house's left or right wall (`target_feet_for`).
 - When it arrives at its target point it hits the house (`adr-jt17`). When its flow field has no way from where it stands, it picks another of the four at random.
 
 ### Movement
@@ -109,28 +116,35 @@ One kind now: the **Spinner**. More kinds come later (section 12).
 |---|---|
 | Speed | 3.75 cells/s, 120 px/s (`adr-jt4`). The player is 8 times faster. |
 | Path | A flow field per target point, with steering (`adr-jt7`, `adr-jt22`): the field direction, a slow wander of its own and a push away from close Spinners, turned at a limited rate (6 rad/s), so the paths curve and the swarm spreads out. Lanes run through the middle of gaps, away from tree corners. Within 2 cells of its target the wander and the push fade out, and within 1 cell it steers straight at the point. The same speed in every direction. A Spinner whose field distance has not dropped for 0.5 s follows the field alone for 1 s; it never freezes. Values: the table at the top of `src/swarm.rs`. |
-| Collisions | Trees, the house and the field edge, with the kit feet point (the bottom middle of the sprite) against the same ungrown blocked areas as the player (`adr-jt16`), so a Spinner can overlap a tree sideways by up to half a cell. The feet stay 1 px inside the map. Spinners pass through the player. Spinners push each other apart within 0.8 cell, so they do not stack (`adr-jt22`). |
-| Animation | A 4-frame spin, looped at 16 fps, while moving. The same frames in every direction, not rotated. |
+| Large bodies | One set of four fields for each body width (`adr-x67`): the field of a 2-cell body is built over the blocked cells grown by 1 cell, so it leads the slime only where its body fits (gaps of 3 cells or more). A Spinner reads its field at its feet, a larger body at its centre. In the target cell, or within 1 cell of the target point, it steers straight at the point. |
+| Collisions | Trees, the house and the field edge, with the kit feet point (the bottom middle of the sprite) against the same ungrown blocked areas as the player (`adr-jt16`), so a Spinner can overlap a tree sideways by up to half a cell; the slime's grown field keeps its body off trees. The feet stay 1 px inside the map. Enemies pass through the player. Enemies push each other apart within 0.8 cell × their mean width (two Spinners 0.8 cell, two slimes 1.6), so they do not stack (`adr-jt22`). |
+| Animation | Spinner: a 4-frame spin, looped at 16 fps, while moving, the same in every direction. Slime: `Move` (10 frames, 100 ms) at full HP, `Move_Damaged` after the first hit; flipped while it moves left (the sideways part of its move below −0.2; between −0.2 and 0.2 it keeps its facing, so it does not flicker on a move up or down). |
+
+### Ricochet (slime)
+
+A hit that does not kill launches the slime like a billiard ball (the user, 2026-12-01; changed after the play test the same day): along the line from the hitter's centre (the player's, or a star's) through the slime's centre, at 40 cells/s, faster than the player (b9). When the leading side of its body meets a tree, the house or the map edge it bounces: the part of its direction into the wall turns round (both parts in a corner). It stops after 20 cells of travel, bounces included (0.5 s), or when it is wedged and cannot move. It passes through other enemies. While it flies its animation is paused on the current `Move` frame and the sprite spins at 3 turns per second, the way it rolls; when it stops it is upright again, loops `Move_Damaged` and walks to its target. Killed in flight, it stops spinning and plays `Die`. It can be hit again once it has left the attack zone (b2). Code: `src/ricochet.rs`.
 
 ### Events
 
 | Event | Result |
 |---|---|
-| Hits the house | Stops and is marked dead at once. Plays the red kill X once (2 frames). The house takes 1 damage. Removed when the animation ends. |
-| In the player's attack zone | Dies (section 7). |
+| Hits the house | Stops and is marked dead at once. Plays `Kill` once (the Spinner's red X, 2 frames). The house takes 1 damage, whatever the kind (b4). Removed when the animation ends. |
+| Hit with HP left | Loses 1 HP; the slime ricochets (above). |
+| Hit on its last HP | Dies (section 7). |
 
 ## 7. Combat and the house
 
 ### The player attacks
 
-- The moving player is the weapon. The attack zone is a strip 3 cells wide, one cell ahead of the player, across the direction of travel: where the shockwave is drawn. It covers the whole step of each frame, so a fast frame cannot pass an enemy (`adr-jt20`). `PlayerStats::attack_width_scale` widens the zone and the shockwave for a power-up, never deepens it. An enemy dies when its hit box (its cell) overlaps the zone.
-- Every live enemy in the zone dies: it stops, is marked dead at once (so no check sees it again, `adr-jt11`), plays the grey die animation once (2 frames, 16 fps), shows a burst of particles, and is removed when the animation ends.
-- Each kill gives the player a heal charge for 2 s. Each kill resets the 2 s.
+- The moving player is the weapon. The attack zone is a strip 3 cells wide, one cell ahead of the player, across the direction of travel: where the shockwave is drawn. It covers the whole step of each frame, so a fast frame cannot pass an enemy (`adr-jt20`). `PlayerStats::attack_width_scale` widens the zone and the shockwave for a power-up, never deepens it. An enemy is hit when its hit box (its body square) overlaps the zone.
+- Each hit takes 1 HP. One sweep hits an enemy once: the zone does not hit it again until it has been outside the zone for a frame; a player who stops has no zone (b2).
+- The hit that takes the last HP kills: the enemy stops, is marked dead at once (so no check sees it again, `adr-jt11`), plays `Die` once, shows a burst of particles, and is removed when the animation ends. Two hits on the last HP in one frame kill once.
+- Each player kill gives the player a heal charge for 2 s. Each player kill resets the 2 s. A hit that does not kill gives nothing (b5).
 - A player standing still kills nothing. Enemies never hurt the player. The player has no HP.
 
 ### House damage
 
-The house has a max HP, 3 at the start (a power-up may raise it later). Damage = Spinner hits − heals, 1 HP each. It starts at 0 and never goes below 0. When the damage reaches the max HP, the house is destroyed: game over (section 9). The house itself keeps its look (`Idle`, with `Hurt` on a hit and `Heal` on a heal). A gauge drawn over the house shows the damage as a part of the max HP (`adr-jt19`, `adr-jt21`):
+The house has a max HP, 3 at the start (a power-up may raise it later). Damage = enemy hits − heals, 1 HP each (b4). It starts at 0 and never goes below 0. When the damage reaches the max HP, the house is destroyed: game over (section 9). The house itself keeps its look (`Idle`, with `Hurt` on a hit and `Heal` on a heal). A gauge drawn over the house shows the damage as a part of the max HP (`adr-jt19`, `adr-jt21`):
 
 - The gauge has ten levels, tags `Damage_1` to `Damage_10` (ping-pong loops).
 - The level is the one nearest to damage ÷ max HP × 10 (a half rounds up), and at least 1 while there is any damage. At 0 damage there is no gauge.
@@ -201,6 +215,7 @@ None.
 ## 12. Scope
 
 - **Port:** everything above.
+- **Step 8 (2026-12-01):** the slime, a second enemy kind (section 6). Pickups and power-ups follow in step 8.
 - **Later (stubbed in the port, `adr-jt12`):** more enemy kinds; pickups that spawn while playing (for example one that kills every enemy on screen); power-ups (for example a larger shockwave); a forest that changes over time.
 - **Out of scope:** the web build, audio, a title screen.
 

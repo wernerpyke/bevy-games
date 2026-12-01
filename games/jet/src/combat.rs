@@ -1,5 +1,6 @@
-//! Combat (`SPEC.md` section 7). The moving player is the weapon: every live enemy in the attack zone dies. A kill
-//! gives a heal charge for 2 s, and the player spends it by running into the damaged house.
+//! Combat (`SPEC.md` section 7). The moving player is the weapon: every live enemy in the attack zone is hit, once
+//! per sweep. Each hit takes 1 HP (`EnemyHp`); the last one kills. A player kill gives a heal charge for 2 s, and the
+//! player spends it by running into the damaged house. Rules: `docs/balance.md`.
 
 use bevy::prelude::*;
 use bevy_aseprite_ultra::prelude::{AnimationRepeat, AseAnimation};
@@ -9,7 +10,7 @@ use game_kit::hitbox::{HitBox, overlaps};
 use game_kit::movement::Stunned;
 
 use crate::camera::CELL_SIZE;
-use crate::enemy::{Alive, DIE, Dead, EnemyKind, EnemySet};
+use crate::enemy::{Alive, DIE, Dead, EnemyHp, EnemyKind, EnemySet, HitOutcome};
 use crate::house::{HealHouse, House, HouseDamage};
 use crate::input::Dir;
 use crate::player::{BlockedBy, Player, PlayerBlocked, PlayerSet, PlayerStats, Travel};
@@ -28,11 +29,47 @@ const CHARGED: &str = "Charged";
 #[derive(Resource, Default, Debug)]
 pub struct Kills(pub u32);
 
-/// The player killed an enemy at `at` (the enemy's centre).
+/// Who hit an enemy. A player kill gives the heal charge, a star kill does not (`balance.md` b5).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Hitter {
+    Player,
+    #[cfg_attr(
+        not(test),
+        expect(dead_code, reason = "the star burst comes in step 8 part 5")
+    )]
+    Star,
+}
+
+/// One hit on `enemy` by `by`, whose centre was at `from`. `apply_hits` takes 1 HP for each.
+#[derive(Message, Clone, Copy, Debug)]
+pub struct EnemyHit {
+    pub enemy: Entity,
+    pub from: Vec2,
+    pub by: Hitter,
+}
+
+/// A hit that did not kill: `from` is the hitter's centre, for the enemy's reaction.
+#[derive(Message, Clone, Copy, Debug)]
+pub struct EnemyHurt {
+    pub enemy: Entity,
+    pub from: Vec2,
+}
+
+/// An enemy was killed at `at` (its centre) by `by`.
 #[derive(Message, Clone, Copy, Debug)]
 pub struct EnemyKilled {
     pub at: Vec2,
+    pub by: Hitter,
 }
+
+/// The enemy was hit by the attack zone and has not left it since, so the zone does not hit it again (`balance.md`
+/// b2: one sweep never gives two hits).
+#[derive(Component)]
+struct InZone;
+
+/// The hit systems: hits are sent before it and read in it. Stars send theirs before it too.
+#[derive(SystemSet, Debug, Hash, PartialEq, Eq, Clone)]
+pub struct HitSet;
 
 /// The player holds a heal charge for `left` more seconds.
 #[derive(Component, Debug, PartialEq)]
@@ -69,15 +106,28 @@ pub struct CombatPlugin;
 impl Plugin for CombatPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<Kills>()
+            .add_message::<EnemyHit>()
+            .add_message::<EnemyHurt>()
             .add_message::<EnemyKilled>()
             .add_message::<PlayerHealed>()
-            .add_systems(
+            .configure_sets(
                 Update,
-                (kill_in_zone, charge_on_kill, heal_at_house, run_down_charge)
-                    .chain()
+                HitSet
                     .in_set(crate::flow::GameplaySet)
                     .after(PlayerSet)
                     .before(EnemySet),
+            )
+            .add_systems(
+                Update,
+                (
+                    hit_in_zone,
+                    apply_hits,
+                    charge_on_kill,
+                    heal_at_house,
+                    run_down_charge,
+                )
+                    .chain()
+                    .in_set(HitSet),
             )
             .add_systems(Update, (show_charge, hide_charge).after(run_down_charge));
     }
@@ -97,20 +147,16 @@ fn swept_zone(from: Vec2, to: Vec2, dir: Dir, cell: f32, width_scale: f32) -> Re
     zone_at(from, dir, cell, width_scale).union(zone_at(to, dir, cell, width_scale))
 }
 
-/// Every live enemy in the zone the moving player swept this frame dies at once: it is marked dead (no check sees it
-/// again), stops, and plays `Die` once; `remove_finished` removes it after.
-fn kill_in_zone(
+/// Every live enemy in the zone the moving player swept this frame is hit, unless the zone hit it before and it has
+/// not left the zone since. An enemy outside the zone (or a still player, who has no zone) can be hit again.
+fn hit_in_zone(
     mut commands: Commands,
     stats: Res<PlayerStats>,
     players: Query<&Travel, With<Player>>,
-    mut enemies: Query<(Entity, &EnemyKind, &Transform, &HitBox, &mut AseAnimation), Alive>,
-    mut kills: ResMut<Kills>,
-    mut killed: MessageWriter<EnemyKilled>,
+    enemies: Query<(Entity, &Transform, &HitBox, Has<InZone>), Alive>,
+    mut hits: MessageWriter<EnemyHit>,
 ) {
-    for travel in &players {
-        let Some(stroke) = travel.0 else {
-            continue;
-        };
+    let zone = players.iter().find_map(|travel| travel.0).map(|stroke| {
         let zone = swept_zone(
             stroke.from,
             stroke.to,
@@ -118,30 +164,82 @@ fn kill_in_zone(
             CELL_SIZE,
             stats.attack_width_scale,
         );
-        for (entity, kind, transform, hit_box, mut ase) in &mut enemies {
-            let at = transform.translation.truncate();
-            if !overlaps(zone, hit_box.rect_at(at)) {
-                continue;
+        (zone, stroke.to)
+    });
+    for (enemy, transform, hit_box, in_zone) in &enemies {
+        let at = transform.translation.truncate();
+        let inside = zone.filter(|(zone, _)| overlaps(*zone, hit_box.rect_at(at)));
+        match (inside, in_zone) {
+            (Some((_, from)), false) => {
+                commands.entity(enemy).insert(InZone);
+                hits.write(EnemyHit {
+                    enemy,
+                    from,
+                    by: Hitter::Player,
+                });
             }
-            commands.entity(entity).insert((Dead, Stunned));
-            ase.animation.play(DIE, AnimationRepeat::Count(0));
-            kills.0 += 1;
-            debug!(
-                "combat: killed {kind:?} {entity:?} at {at}, kills {}",
-                kills.0
-            );
-            killed.write(EnemyKilled { at });
+            (None, true) => {
+                commands.entity(enemy).remove::<InZone>();
+            }
+            _ => {}
         }
     }
 }
 
-/// A kill starts the heal charge, or starts it again.
+/// Each hit takes 1 HP. The last one kills: the enemy is marked dead (no check sees it again), stops, and plays `Die`
+/// once; `remove_finished` removes it after. A hit that leaves HP sends `EnemyHurt`.
+fn apply_hits(
+    mut commands: Commands,
+    mut hits: MessageReader<EnemyHit>,
+    mut enemies: Query<(&EnemyKind, &Transform, &mut EnemyHp, &mut AseAnimation), Alive>,
+    mut kills: ResMut<Kills>,
+    mut killed: MessageWriter<EnemyKilled>,
+    mut hurt: MessageWriter<EnemyHurt>,
+) {
+    for hit in hits.read() {
+        let Ok((kind, transform, mut hp, mut ase)) = enemies.get_mut(hit.enemy) else {
+            continue;
+        };
+        let at = transform.translation.truncate();
+        match hp.take_hit() {
+            HitOutcome::Killed => {
+                commands.entity(hit.enemy).insert((Dead, Stunned));
+                ase.animation.play(DIE, AnimationRepeat::Count(0));
+                kills.0 += 1;
+                debug!(
+                    "combat: {:?} killed {kind:?} {:?} at {at}, kills {}",
+                    hit.by, hit.enemy, kills.0
+                );
+                killed.write(EnemyKilled { at, by: hit.by });
+            }
+            HitOutcome::Hurt => {
+                debug!(
+                    "combat: {:?} hurt {kind:?} {:?} at {at}, {} HP left",
+                    hit.by, hit.enemy, hp.0
+                );
+                hurt.write(EnemyHurt {
+                    enemy: hit.enemy,
+                    from: hit.from,
+                });
+            }
+            HitOutcome::AlreadyDead => {}
+        }
+    }
+}
+
+/// A player kill starts the heal charge, or starts it again. A star kill does not (`balance.md` b5).
 fn charge_on_kill(
     mut commands: Commands,
     mut killed: MessageReader<EnemyKilled>,
     mut players: Query<(Entity, Option<&mut HealCharge>), With<Player>>,
 ) {
-    if killed.read().count() == 0 {
+    // Count, not `any`: every message must be read this frame.
+    if killed
+        .read()
+        .filter(|kill| kill.by == Hitter::Player)
+        .count()
+        == 0
+    {
         return;
     }
     for (player, charge) in &mut players {
@@ -299,21 +397,28 @@ mod tests {
         );
     }
 
-    /// The kill system on its own: a player that moved (or not) and enemies with hit boxes.
+    /// The hit systems on their own: a player that moved (or not) and enemies with hit boxes.
     fn kill_app(travel: Travel) -> (App, Entity) {
         let mut app = App::new();
         app.init_resource::<PlayerStats>()
             .init_resource::<Kills>()
+            .add_message::<EnemyHit>()
+            .add_message::<EnemyHurt>()
             .add_message::<EnemyKilled>()
-            .add_systems(Update, kill_in_zone);
+            .add_systems(Update, (hit_in_zone, apply_hits).chain());
         let player = app.world_mut().spawn((Player, travel)).id();
         (app, player)
     }
 
     fn spawn_enemy(app: &mut App, at: Vec2, dead: bool) -> Entity {
+        spawn_with_hp(app, at, dead, 1)
+    }
+
+    fn spawn_with_hp(app: &mut App, at: Vec2, dead: bool, hp: u8) -> Entity {
         let mut enemy = app.world_mut().spawn((
             crate::enemy::Enemy,
             EnemyKind::Spinner,
+            EnemyHp(hp),
             Transform::from_translation(at.extend(0.0)),
             HitBox {
                 offset: Vec2::ZERO,
@@ -357,6 +462,109 @@ mod tests {
         assert_eq!(
             messages,
             [(0.0, CELL_SIZE), (1.9 * CELL_SIZE, 3.0 * CELL_SIZE)]
+        );
+    }
+
+    fn stroke_up(from_y: f32, to_y: f32) -> Travel {
+        Travel(Some(Stroke {
+            from: Vec2::new(0.0, from_y),
+            to: Vec2::new(0.0, to_y),
+            dir: Dir::Up,
+        }))
+    }
+
+    fn drain<M: Message + Copy>(app: &mut App) -> Vec<M> {
+        app.world_mut()
+            .resource_mut::<Messages<M>>()
+            .drain()
+            .collect()
+    }
+
+    #[test]
+    fn b2_one_sweep_hits_an_enemy_once_and_after_it_has_left_the_zone_it_can_be_hit_again() {
+        let (mut app, player) = kill_app(stroke_up(0.0, 10.0));
+        let enemy = spawn_with_hp(&mut app, Vec2::new(0.0, CELL_SIZE), false, 2);
+        // Frame 1: hurt, from the player's centre at the end of the step.
+        app.update();
+        assert_eq!(app.world().get::<EnemyHp>(enemy), Some(&EnemyHp(1)));
+        let hurt = drain::<EnemyHurt>(&mut app);
+        assert_eq!(hurt.len(), 1);
+        assert_eq!((hurt[0].enemy, hurt[0].from), (enemy, Vec2::new(0.0, 10.0)));
+        assert!(drain::<EnemyKilled>(&mut app).is_empty());
+        assert_eq!(app.world().resource::<Kills>().0, 0, "a hurt is no kill");
+        // Frames 2 and 3: still in the zone of the same sweep, so no hit.
+        for y in [12.0, 14.0] {
+            *app.world_mut().get_mut::<Travel>(player).unwrap() = stroke_up(y - 2.0, y);
+            app.update();
+        }
+        assert_eq!(app.world().get::<EnemyHp>(enemy), Some(&EnemyHp(1)));
+        // Frame 4: the zone has moved past it (it has left the zone).
+        *app.world_mut().get_mut::<Travel>(player).unwrap() = stroke_up(200.0, 210.0);
+        app.update();
+        // Frame 5: a new sweep over it kills it.
+        *app.world_mut().get_mut::<Travel>(player).unwrap() = stroke_up(0.0, 2.0);
+        app.update();
+        assert!(app.world().get::<Dead>(enemy).is_some());
+        assert_eq!(app.world().resource::<Kills>().0, 1);
+        let killed = drain::<EnemyKilled>(&mut app);
+        assert_eq!(killed.len(), 1);
+        assert_eq!(killed[0].by, Hitter::Player);
+    }
+
+    #[test]
+    fn a_still_player_lets_a_hit_enemy_out_of_the_zone() {
+        let (mut app, player) = kill_app(stroke_up(0.0, 2.0));
+        let enemy = spawn_with_hp(&mut app, Vec2::new(0.0, CELL_SIZE), false, 2);
+        app.update();
+        *app.world_mut().get_mut::<Travel>(player).unwrap() = Travel(None);
+        app.update();
+        *app.world_mut().get_mut::<Travel>(player).unwrap() = stroke_up(0.0, 2.0);
+        app.update();
+        assert!(app.world().get::<Dead>(enemy).is_some());
+    }
+
+    #[test]
+    fn two_hits_on_the_last_hp_in_one_frame_kill_once() {
+        let (mut app, _) = kill_app(Travel(None));
+        let enemy = spawn_with_hp(&mut app, Vec2::new(40.0, -8.0), false, 1);
+        for by in [Hitter::Star, Hitter::Player] {
+            app.world_mut().write_message(EnemyHit {
+                enemy,
+                from: Vec2::ZERO,
+                by,
+            });
+        }
+        app.update();
+        assert_eq!(app.world().resource::<Kills>().0, 1);
+        let killed = drain::<EnemyKilled>(&mut app);
+        assert_eq!(killed.len(), 1);
+        assert_eq!(
+            (killed[0].at, killed[0].by),
+            (Vec2::new(40.0, -8.0), Hitter::Star)
+        );
+    }
+
+    #[test]
+    fn b5_a_player_kill_gives_the_heal_charge_and_a_star_kill_does_not() {
+        let mut app = App::new();
+        app.add_message::<EnemyKilled>()
+            .add_systems(Update, charge_on_kill);
+        let player = app.world_mut().spawn(Player).id();
+        app.world_mut().write_message(EnemyKilled {
+            at: Vec2::ZERO,
+            by: Hitter::Star,
+        });
+        app.update();
+        assert!(app.world().get::<HealCharge>(player).is_none());
+        // A star kill and a player kill in one frame: charged.
+        for by in [Hitter::Star, Hitter::Player] {
+            app.world_mut()
+                .write_message(EnemyKilled { at: Vec2::ZERO, by });
+        }
+        app.update();
+        assert_eq!(
+            app.world().get::<HealCharge>(player),
+            Some(&HealCharge::full())
         );
     }
 

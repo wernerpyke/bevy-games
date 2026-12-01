@@ -10,6 +10,7 @@ mod input;
 mod map;
 mod perf;
 mod player;
+mod ricochet;
 mod spawning;
 mod swarm;
 
@@ -66,6 +67,7 @@ fn main() {
                 game_commands: &[
                     spawning::LEVEL_COMMAND,
                     spawning::SPINNER_COMMAND,
+                    spawning::SLIME_COMMAND,
                     perf::SWARM_COMMAND,
                     perf::HOUSE_HP_COMMAND,
                     swarm::FIELD_COMMAND,
@@ -90,6 +92,7 @@ fn main() {
             hud::HudPlugin,
             perf::PerfPlugin,
             swarm::SwarmPlugin,
+            ricochet::RicochetPlugin,
         ))
         .run();
 }

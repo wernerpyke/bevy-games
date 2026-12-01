@@ -27,22 +27,24 @@ use std::f32::consts::PI;
 
 use bevy::prelude::*;
 use game_kit::camera::CameraBounds;
-use game_kit::cell_area::{CellArea, CellAreaChanged, CellAreaSet};
+use game_kit::cell_area::{CellArea, CellAreaChanged, CellAreaSet, CellGrid};
 use game_kit::collision::{CollisionSettings, CollisionWorld, SlideAssist, move_feet};
 use game_kit::debug::DebugSettings;
 use game_kit::depth::DepthSort;
-use game_kit::flow_field::{FlowField, FlowTuning};
+use game_kit::flow_field::{FlowField, FlowTuning, blocked_for_body};
 use game_kit::layers::MOVEMENT_DEBUG_Z;
 use game_kit::movement::{MoveGoal, MoveState, Stunned};
 use game_kit::rng::GameRng;
 use game_kit::script::ScriptCommand;
+use game_kit::spawner::SpawnPlaces;
 use game_kit::steering::{StuckWatch, Wander, fade, separation, turn_towards};
 
 use crate::camera::CELL_SIZE;
-use crate::enemy::{Dead, Enemy, RaidHouse, target_feet};
+use crate::enemy::{Dead, Enemy, EnemyKind, RaidHouse, target_feet_for};
 use crate::forest::Forest;
 use crate::house::solid_cells;
 use crate::map::HouseCell;
+use crate::ricochet::Ricochet;
 
 /// The script command that picks the target whose field the F3 view shows: `field:<target>`.
 pub const FIELD_COMMAND: &str = "field";
@@ -83,11 +85,12 @@ const DEBUG_COLOR: Color = Color::srgb(0.1, 0.55, 1.0);
 /// Length of a debug arrow, in cells.
 const DEBUG_LENGTH: f32 = 0.5;
 
-/// Moves an enemy by the flow field of its `RaidHouse` target.
+/// Moves an enemy by the flow field of its `RaidHouse` target, for its body `width` in cells.
 #[derive(Component, Clone, Debug)]
 #[require(MoveGoal, MoveState, SlideAssist)]
 pub struct Swarmer {
     speed: f32,
+    width: f32,
     heading: Option<Vec2>,
     age: f32,
     wander: Wander,
@@ -95,15 +98,56 @@ pub struct Swarmer {
 }
 
 impl Swarmer {
-    pub fn new(speed: f32, rng: &mut GameRng) -> Self {
+    pub fn new(speed: f32, width: f32, rng: &mut GameRng) -> Self {
         Self {
             speed,
+            width,
             heading: None,
             age: 0.0,
             wander: Wander::random(rng, WANDER_RATE, WANDER_SWING),
             stuck: StuckWatch::new(STUCK_SECONDS, FOCUS_SECONDS),
         }
     }
+
+    /// After something else moved it (a ricochet): it turns at once to the field, and the stuck rule starts again.
+    pub fn restart(&mut self) {
+        self.heading = None;
+        self.stuck = StuckWatch::new(STUCK_SECONDS, FOCUS_SECONDS);
+    }
+}
+
+/// The nearest cell to `cell` for which `ok` holds, within `reach` cells (a square), by straight-line distance.
+/// `cell` itself when `ok` holds for it.
+fn nearest_where(cell: IVec2, reach: i32, ok: impl Fn(IVec2) -> bool) -> Option<IVec2> {
+    (0..=reach).find_map(|ring| {
+        (-ring..=ring)
+            .flat_map(|dy| (-ring..=ring).map(move |dx| IVec2::new(dx, dy)))
+            .filter(|d| d.x.abs().max(d.y.abs()) == ring)
+            .map(|d| cell + d)
+            .filter(|c| ok(*c))
+            .min_by_key(|c| ((*c - cell).length_squared(), c.y, c.x))
+    })
+}
+
+/// The nearest cell to `cell` that is free in `grid` (inside it and not filled), within `reach` cells.
+fn nearest_free(grid: &CellGrid, cell: IVec2, reach: i32) -> Option<IVec2> {
+    let inside = |c: IVec2| c.cmpge(IVec2::ZERO).all() && c.cmplt(grid.size()).all();
+    nearest_where(cell, reach, |c| inside(c) && !grid.get(c))
+}
+
+/// How far above its feet a body reads the field: at its feet for a one-cell body (the Spinner, as tuned in step 7),
+/// at its centre for a larger one (`flow-fields.md` rule 9).
+fn field_lift(width: f32) -> f32 {
+    if width > 1.0 {
+        width * CELL_SIZE / 2.0
+    } else {
+        0.0
+    }
+}
+
+/// The separation radius of two bodies: the Spinners' radius scaled by their mean width.
+fn pair_radius(a: f32, b: f32) -> f32 {
+    SEPARATION_RADIUS * CELL_SIZE * (a + b) / 2.0
 }
 
 /// The wanted direction from its parts: the field, plus the wander and the push scaled by `share` (0 near the
@@ -113,22 +157,111 @@ fn wanted_direction(field: Vec2, wander: Vec2, push: Vec2, share: f32) -> Option
         .try_normalize()
 }
 
-/// The fields of the four house targets, in the order of `enemy::target_feet`.
+/// The fields of one body width, a field per house target, built over the cells where such a body fits
+/// (`flow_field::blocked_for_body`).
+struct WidthFields {
+    width: f32,
+    /// One per target, in the order of `enemy::target_feet_for`.
+    fields: Vec<FlowField>,
+    /// The target feet points.
+    targets: Vec<Vec2>,
+    /// For a body wider than a cell: the body centres where it may spawn, one group per field edge
+    /// (`body_spawn_places`). Empty for a one-cell body, which spawns where the spawner puts it.
+    spawn_places: SpawnPlaces,
+}
+
+/// How far an edge place may be moved in so a large body fits there, in cells.
+const SPAWN_REACH: i32 = 2;
+
+/// The spawn places of a body `width` cells wide, from the one-cell spawn feet points `edges` (a group per field edge):
+/// each point's body centre, moved to the nearest cell within `SPAWN_REACH` that has a distance in `field`, so the
+/// body fits there and can reach the house. A point with no such cell is left out; so is a group with none.
+fn body_spawn_places(edges: &[Vec<Vec2>], field: &FlowField, width: f32) -> SpawnPlaces {
+    let lift = Vec2::new(0.0, field_lift(width));
+    let groups = edges
+        .iter()
+        .map(|group| {
+            let mut places: Vec<Vec2> = group
+                .iter()
+                .filter_map(|feet| {
+                    let centre = *feet + lift;
+                    let cell = field.cell_at(centre);
+                    let free = nearest_where(cell, SPAWN_REACH, |c| field.distance(c).is_some())?;
+                    Some(if free == cell {
+                        centre
+                    } else {
+                        field.cell_centre(free)
+                    })
+                })
+                .collect();
+            places.dedup();
+            places
+        })
+        .filter(|group| !group.is_empty())
+        .collect();
+    SpawnPlaces { groups }
+}
+
+/// The fields of the four house targets, for each body width of `EnemyKind::ALL`.
 #[derive(Resource, Default)]
 pub struct SwarmFields {
-    fields: Vec<FlowField>,
-    targets: Vec<Vec2>,
+    widths: Vec<WidthFields>,
     /// Counts the builds, so the debug view knows when to redraw.
     builds: u32,
+}
+
+/// How far a large body may be moved from its spawn point, or a target cell from the target, in cells.
+const FIT_REACH: i32 = 8;
+
+impl SwarmFields {
+    fn of(&self, width: f32) -> Option<&WidthFields> {
+        self.widths.iter().find(|w| w.width == width)
+    }
+
+    /// A random spawn place (the body centre) for a body `width` cells wide, each field edge with the same chance.
+    /// `None` for a one-cell body, before the fields are built, or when no edge place can reach the house.
+    pub fn spawn_place(&self, width: f32, rng: &mut GameRng) -> Option<Vec2> {
+        self.of(width)?.spawn_places.pick(rng, |_| true)
+    }
+
+    /// Where a body `width` cells wide with its centre at `centre` fits and can reach the house: `centre` when its
+    /// cell has a distance in the body's field, else the centre of the nearest cell that has one. A cell where the
+    /// body fits, but which only a gap too narrow for it joins to the field, has none. `None` for a one-cell body,
+    /// before the fields are built, or when no such cell is near.
+    pub fn fit(&self, width: f32, centre: Vec2) -> Option<Vec2> {
+        if width <= 1.0 {
+            return None;
+        }
+        let field = self.of(width)?.fields.first()?;
+        let cell = field.cell_at(centre);
+        let free = nearest_where(cell, FIT_REACH, |c| field.distance(c).is_some())?;
+        Some(if free == cell {
+            centre
+        } else {
+            field.cell_centre(free)
+        })
+    }
 }
 
 /// The Spinners move here. Their goal (`raid_house`) is set before it, and the house hits (`EnemySet`) run after it.
 #[derive(SystemSet, Debug, Hash, PartialEq, Eq, Clone)]
 pub struct SwarmSet;
 
-/// The target whose field the F3 view shows.
-#[derive(Resource, Default)]
-struct ShownField(usize);
+/// The target and the body width whose field the F3 view shows.
+#[derive(Resource)]
+struct ShownField {
+    target: usize,
+    width: f32,
+}
+
+impl Default for ShownField {
+    fn default() -> Self {
+        Self {
+            target: 0,
+            width: 1.0,
+        }
+    }
+}
 
 pub struct SwarmPlugin;
 
@@ -168,26 +301,52 @@ fn build_fields(
     for cell in solid_cells(house.0) {
         blocked.set(cell, true);
     }
-    let targets = target_feet(house.0, CELL_SIZE);
     let cell_of = |at: Vec2| ((at - area.origin) / area.cell_size).floor().as_ivec2();
-    fields.fields = targets
-        .iter()
-        .map(|t| {
-            FlowField::build(
-                &blocked,
-                cell_of(*t),
-                area.origin,
-                area.cell_size,
-                FIELD_TUNING,
-            )
+    let mut widths: Vec<f32> = EnemyKind::ALL.iter().map(|k| k.width()).collect();
+    widths.sort_by(f32::total_cmp);
+    widths.dedup();
+    let edges = crate::spawning::edge_feet(area.grid());
+    fields.widths = widths
+        .into_iter()
+        .map(|width| {
+            let grown = blocked_for_body(&blocked, width);
+            let targets = target_feet_for(house.0, CELL_SIZE, width);
+            // The field leads to the free cell nearest the body's centre at the target; the last bit is straight.
+            let target_cells = targets.map(|t| {
+                let cell = cell_of(t + Vec2::new(0.0, field_lift(width)));
+                nearest_free(&grown, cell, FIT_REACH).unwrap_or(cell)
+            });
+            let built: Vec<FlowField> = target_cells
+                .iter()
+                .map(|cell| {
+                    FlowField::build(&grown, *cell, area.origin, area.cell_size, FIELD_TUNING)
+                })
+                .collect();
+            let spawn_places = match built.first() {
+                Some(field) if width > 1.0 => body_spawn_places(&edges, field, width),
+                _ => SpawnPlaces::default(),
+            };
+            debug!(
+                "swarm: width {width} target cells {target_cells:?}, spawn places per edge {:?}",
+                spawn_places.groups.iter().map(Vec::len).collect::<Vec<_>>()
+            );
+            if width > 1.0 && spawn_places.groups.is_empty() {
+                warn!(
+                    "swarm: no field edge place can reach the house for a body {width} cells wide"
+                );
+            }
+            WidthFields {
+                width,
+                fields: built,
+                targets: targets.to_vec(),
+                spawn_places,
+            }
         })
         .collect();
-    fields.targets = targets.to_vec();
     fields.builds += 1;
     debug!(
-        "swarm: {} fields to cells {:?} built in {:?}",
-        fields.fields.len(),
-        targets.map(cell_of),
+        "swarm: fields for widths {:?} built in {:?}",
+        fields.widths.iter().map(|w| w.width).collect::<Vec<_>>(),
         started.elapsed()
     );
 }
@@ -202,6 +361,7 @@ type Steered = (
     &'static mut MoveState,
     &'static mut SlideAssist,
     Has<Stunned>,
+    Has<Ricochet>,
 );
 
 fn steer(
@@ -212,35 +372,49 @@ fn steer(
     bounds: Option<Res<CameraBounds>>,
     mut spinners: Query<Steered, (With<Enemy>, Without<Dead>)>,
 ) {
-    if fields.fields.is_empty() {
+    if fields.widths.is_empty() {
         return;
     }
     let dt = time.delta_secs();
-    let radius = SEPARATION_RADIUS * CELL_SIZE;
-    let mut buckets: HashMap<IVec2, Vec<(Entity, Vec2)>> = HashMap::new();
-    for (entity, transform, sort, ..) in &spinners {
-        let feet = sort.feet(transform);
+    // Buckets as large as the widest pair's radius, so the 3 x 3 buckets round a body hold every body near it.
+    let widest = EnemyKind::ALL.iter().map(|k| k.width()).fold(1.0, f32::max);
+    let bucket = pair_radius(widest, widest);
+    let mut buckets: HashMap<IVec2, Vec<(Entity, Vec2, f32)>> = HashMap::new();
+    for (entity, transform, _, _, swarmer, ..) in &spinners {
+        let centre = transform.translation.truncate();
         buckets
-            .entry((feet / radius).floor().as_ivec2())
+            .entry((centre / bucket).floor().as_ivec2())
             .or_default()
-            .push((entity, feet));
+            .push((entity, centre, swarmer.width));
     }
-    for (entity, mut transform, sort, raid, mut swarmer, mut state, mut assist, stunned) in
-        &mut spinners
+    for (
+        entity,
+        mut transform,
+        sort,
+        raid,
+        mut swarmer,
+        mut state,
+        mut assist,
+        stunned,
+        ricochet,
+    ) in &mut spinners
     {
         state.walking = false;
-        if stunned {
+        if stunned || ricochet {
             assist.reset();
             continue;
         }
-        let (Some(field), Some(&target)) = (
-            fields.fields.get(raid.target),
-            fields.targets.get(raid.target),
-        ) else {
+        let Some(of) = fields.of(swarmer.width) else {
+            continue;
+        };
+        let (Some(field), Some(&target)) =
+            (of.fields.get(raid.target), of.targets.get(raid.target))
+        else {
             continue;
         };
         swarmer.age += dt;
         let feet = sort.feet(&transform);
+        let read = feet + Vec2::new(0.0, field_lift(swarmer.width));
         let to_target = target.distance(feet);
         if to_target <= ARRIVE_DISTANCE {
             state.arrived = true;
@@ -250,31 +424,39 @@ fn steer(
         }
         state.arrived = false;
         // No distance: no way from here, and `raid_house` picks another target.
-        let Some(distance) = field.distance_at(feet) else {
+        let Some(distance) = field.distance_at(read) else {
             state.unreachable = true;
             assist.reset();
             continue;
         };
         state.unreachable = false;
         let focused = swarmer.stuck.update(distance, dt);
-        // Next to the target cell the field is flat (no direction): steer straight at the point there too.
-        let heading = if let (false, Some(field_direction)) =
-            (to_target <= STRAIGHT_CELLS * CELL_SIZE, field.sample(feet))
-        {
+        // Next to the target point, and in the target cell (where the field is flat), steer straight at the point.
+        let straight = to_target <= STRAIGHT_CELLS * CELL_SIZE || distance == 0.0;
+        let heading = if let (false, Some(field_direction)) = (straight, field.sample(read)) {
             let share = if focused {
                 0.0
             } else {
                 fade(to_target, FADE_CELLS * CELL_SIZE)
             };
-            let key = (feet / radius).floor().as_ivec2();
-            let others = (-1..=1)
+            let centre = transform.translation.truncate();
+            let key = (centre / bucket).floor().as_ivec2();
+            let fallback = Vec2::from_angle((entity.to_bits() & 0xffff) as f32 * 2.4);
+            let width = swarmer.width;
+            let push: Vec2 = (-1..=1)
                 .flat_map(|dx| (-1..=1).map(move |dy| key + IVec2::new(dx, dy)))
                 .filter_map(|k| buckets.get(&k))
                 .flatten()
-                .filter(|(other, _)| *other != entity)
-                .map(|(_, at)| *at);
-            let fallback = Vec2::from_angle((entity.to_bits() & 0xffff) as f32 * 2.4);
-            let push = separation(feet, others, radius, fallback);
+                .filter(|(other, ..)| *other != entity)
+                .map(|(_, at, other_width)| {
+                    separation(
+                        centre,
+                        std::iter::once(*at),
+                        pair_radius(width, *other_width),
+                        fallback,
+                    )
+                })
+                .sum();
             let wander = swarmer.wander.direction(swarmer.age);
             let wanted =
                 wanted_direction(field_direction, wander, push, share).unwrap_or(field_direction);
@@ -334,13 +516,22 @@ fn walk(
     transform.translation.y = new.y + sort.feet_offset;
 }
 
-/// The script command `field:<target>`.
+/// The script command `field:<target>[:<width>]`: the target 0 to 3, and the body width in cells (1 by default).
 fn pick_shown_field(mut commands: MessageReader<ScriptCommand>, mut shown: ResMut<ShownField>) {
     for command in commands.read().filter(|c| c.name == FIELD_COMMAND) {
-        match command.args.as_slice() {
-            [n] if n.parse::<usize>().is_ok_and(|t| t < 4) => shown.0 = n.parse().unwrap_or(0),
+        let target = command
+            .args
+            .first()
+            .and_then(|n| n.parse::<usize>().ok())
+            .filter(|t| *t < 4);
+        let width = match command.args.get(1) {
+            Some(w) => w.parse::<f32>().ok(),
+            None => Some(1.0),
+        };
+        match (target, width, command.args.len()) {
+            (Some(target), Some(width), 1 | 2) => *shown = ShownField { target, width },
             _ => warn!(
-                "swarm: `field:<target>` needs 0 to 3, got {:?}",
+                "swarm: `field:<target>[:<width>]` needs 0 to 3 and a width, got {:?}",
                 command.args
             ),
         }
@@ -362,7 +553,7 @@ fn draw_field(
     fields: Res<SwarmFields>,
     shown: Res<ShownField>,
     root: Single<(Entity, &mut Visibility), With<FieldDebugRoot>>,
-    mut drawn: Local<Option<(u32, usize, f32)>>,
+    mut drawn: Local<Option<(u32, usize, f32, f32)>>,
 ) {
     let (root, mut visibility) = root.into_inner();
     if !settings.show_grid {
@@ -371,12 +562,15 @@ fn draw_field(
     }
     *visibility = Visibility::Inherited;
     let scale = settings.scale();
-    let key = (fields.builds, shown.0, scale);
+    let key = (fields.builds, shown.target, shown.width, scale);
     if *drawn == Some(key) {
         return;
     }
     *drawn = Some(key);
-    let Some(field) = fields.fields.get(shown.0) else {
+    let Some(field) = fields
+        .of(shown.width)
+        .and_then(|of| of.fields.get(shown.target))
+    else {
         return;
     };
     let size = field.size();
@@ -412,6 +606,158 @@ fn draw_field(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::camera::MAP_ORIGIN;
+
+    fn grid(size: IVec2, blocked: impl Fn(IVec2) -> bool) -> CellGrid {
+        let mut grid = CellGrid::new(size);
+        for y in 0..size.y {
+            for x in 0..size.x {
+                grid.set(IVec2::new(x, y), blocked(IVec2::new(x, y)));
+            }
+        }
+        grid
+    }
+
+    #[test]
+    fn the_nearest_free_cell_is_the_cell_itself_or_the_closest_within_reach() {
+        // 7 x 5, columns 0 to 3 blocked.
+        let g = grid(IVec2::new(7, 5), |c| c.x <= 3);
+        assert_eq!(
+            nearest_free(&g, IVec2::new(5, 2), 2),
+            Some(IVec2::new(5, 2))
+        );
+        // From (2, 2): (4, 2) is 2 away straight; (4, 1) and (4, 3) are further.
+        assert_eq!(
+            nearest_free(&g, IVec2::new(2, 2), 2),
+            Some(IVec2::new(4, 2))
+        );
+        // From (3, 4): (4, 4) beside it.
+        assert_eq!(
+            nearest_free(&g, IVec2::new(3, 4), 1),
+            Some(IVec2::new(4, 4))
+        );
+        // Out of reach.
+        assert_eq!(nearest_free(&g, IVec2::new(0, 2), 3), None);
+        assert_eq!(
+            nearest_free(&g, IVec2::new(0, 2), 4),
+            Some(IVec2::new(4, 2))
+        );
+        // Outside the grid is never free: from (9, 2) the nearest free cell is 3 away.
+        assert_eq!(nearest_free(&g, IVec2::new(9, 2), 2), None);
+        assert_eq!(
+            nearest_free(&g, IVec2::new(9, 2), 3),
+            Some(IVec2::new(6, 2))
+        );
+    }
+
+    #[test]
+    fn spinners_keep_their_separation_and_larger_bodies_keep_further_apart() {
+        let cell = CELL_SIZE;
+        assert_eq!(pair_radius(1.0, 1.0), SEPARATION_RADIUS * cell);
+        assert_eq!(pair_radius(2.0, 2.0), 2.0 * SEPARATION_RADIUS * cell);
+        assert_eq!(pair_radius(1.0, 2.0), 1.5 * SEPARATION_RADIUS * cell);
+    }
+
+    #[test]
+    fn a_spinner_reads_the_field_at_its_feet_and_a_larger_body_at_its_centre() {
+        assert_eq!(field_lift(1.0), 0.0);
+        assert_eq!(field_lift(2.0), CELL_SIZE);
+        assert_eq!(field_lift(3.0), 1.5 * CELL_SIZE);
+    }
+
+    #[test]
+    fn a_large_body_is_fitted_to_the_nearest_cell_where_it_fits_and_a_spinner_is_not_moved() {
+        // 8 x 6 cells, nothing blocked but the border for width 2: the free cells are x 1 to 6, y 1 to 4.
+        let blocked = CellGrid::new(IVec2::new(8, 6));
+        let grown = blocked_for_body(&blocked, 2.0);
+        let field = FlowField::build(
+            &grown,
+            IVec2::new(3, 2),
+            MAP_ORIGIN,
+            CELL_SIZE,
+            FIELD_TUNING,
+        );
+        let fields = SwarmFields {
+            widths: vec![WidthFields {
+                width: 2.0,
+                fields: vec![field],
+                targets: vec![Vec2::ZERO],
+                spawn_places: SpawnPlaces::default(),
+            }],
+            builds: 1,
+        };
+        let at = |x: f32, y: f32| MAP_ORIGIN + Vec2::new(x, y) * CELL_SIZE;
+        // In a free cell: not moved.
+        assert_eq!(fields.fit(2.0, at(3.3, 2.7)), Some(at(3.3, 2.7)));
+        // On the top row (y 5): moved to the centre of the cell below.
+        assert_eq!(fields.fit(2.0, at(2.5, 5.0)), Some(at(2.5, 4.5)));
+        // In the left column: moved right.
+        assert_eq!(fields.fit(2.0, at(0.5, 3.5)), Some(at(1.5, 3.5)));
+        assert_eq!(fields.fit(1.0, at(0.5, 3.5)), None);
+        assert_eq!(fields.fit(3.0, at(0.5, 3.5)), None, "no fields for width 3");
+    }
+
+    #[test]
+    fn a_large_body_spawns_only_at_edge_places_it_can_reach_the_house_from_moved_in_so_it_fits() {
+        // 14 x 7, a wall at x 5 with a gap of 2 cells (y 2 and 3), too narrow for a body of 2: the left of it is a
+        // pocket. The target is on the right.
+        let mut blocked = CellGrid::new(IVec2::new(14, 7));
+        for y in [0, 1, 4, 5, 6] {
+            blocked.set(IVec2::new(5, y), true);
+        }
+        let field = FlowField::build(
+            &blocked_for_body(&blocked, 2.0),
+            IVec2::new(10, 3),
+            MAP_ORIGIN,
+            CELL_SIZE,
+            FIELD_TUNING,
+        );
+        let at = |x: f32, y: f32| MAP_ORIGIN + Vec2::new(x, y) * CELL_SIZE;
+        let edges = vec![
+            // The top row (feet on the bottom of row 6): one in the pocket, one on the right.
+            vec![at(2.5, 6.0), at(9.5, 6.0)],
+            // The left column: in the pocket only.
+            vec![at(0.5, 3.0)],
+            // The right column.
+            vec![at(13.5, 3.0)],
+        ];
+        let places = body_spawn_places(&edges, &field, 2.0);
+        // The top place moves down 2 cells off the top border, the right one 1 cell in from the right border; the
+        // pocket places and the group with only a pocket place are left out.
+        assert_eq!(places.groups, vec![vec![at(9.5, 5.5)], vec![at(12.5, 4.5)]]);
+    }
+
+    #[test]
+    fn a_large_body_is_not_fitted_into_a_pocket_its_field_cannot_reach() {
+        // 14 x 7, a wall at x 5 with a gap of 2 cells (y 2 and 3): the body fits on both sides, but the gap is too
+        // narrow for it, so the left side has no distance to the target on the right.
+        let blocked = {
+            let mut g = CellGrid::new(IVec2::new(14, 7));
+            for y in [0, 1, 4, 5, 6] {
+                g.set(IVec2::new(5, y), true);
+            }
+            g
+        };
+        let field = FlowField::build(
+            &blocked_for_body(&blocked, 2.0),
+            IVec2::new(10, 3),
+            MAP_ORIGIN,
+            CELL_SIZE,
+            FIELD_TUNING,
+        );
+        let fields = SwarmFields {
+            widths: vec![WidthFields {
+                width: 2.0,
+                fields: vec![field],
+                targets: vec![Vec2::ZERO],
+                spawn_places: SpawnPlaces::default(),
+            }],
+            builds: 1,
+        };
+        let at = |x: f32, y: f32| MAP_ORIGIN + Vec2::new(x, y) * CELL_SIZE;
+        // Cell (2, 3) fits the body but is cut off: the nearest reachable cell is (7, 3), across the wall.
+        assert_eq!(fields.fit(2.0, at(2.5, 3.5)), Some(at(7.5, 3.5)));
+    }
 
     #[test]
     fn near_the_target_and_while_focused_only_the_field_counts() {

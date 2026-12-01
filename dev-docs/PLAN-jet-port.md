@@ -393,9 +393,9 @@ The field works on whole cells and does not know body size (`flow-fields.md`, "L
 
 Each part ends with `lint`, `test` (the changed crates), a scripted run with `--debug`, and is shown to the user before the next.
 
-1. Kit: `CellGrid` growing for body sizes, with tests; `flow-fields.md`, ADR.
-2. Jet: enemy HP, the hit check (player zone, one hit per sweep), `balance.md`.
-3. Jet: size-class fields, the slime (spawn share, targets, ricochet).
+1. Kit: `CellGrid` growing for body sizes, with tests; `flow-fields.md`, ADR. Done, `1c75eca`.
+2. Jet: enemy HP, the hit check (player zone, one hit per sweep), `balance.md`. Done 2026-12-01.
+3. Jet: size-class fields, the slime (spawn share, targets, ricochet). Done 2026-12-01, with the facing flip (the user) and spawn places per body width (the user chose this over moving a slime after the spawner picked a cut-off place, and to keep the map; `adr-jt23`). The ricochet stays in Jet: roadmap `rm103`. After the user's play test: the ricochet flies at 40 cells/s for 20 cells, bouncing, with a spin and the animation paused (b8 changed, b9 added).
 4. Jet: pickups, the spawn pool, the shockwave power-up.
 5. Jet: the star burst.
 6. Jet: the forest stub, the SPEC, the roadmap item.

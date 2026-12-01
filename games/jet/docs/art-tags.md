@@ -75,7 +75,7 @@ Tag use in the game (from `SPEC.md`):
 - `house`: `Idle` loops. `Hurt` and `Heal` play once on a hit and a heal, then `Idle` again.
 - `house_damage`: `Damage_<n>` loops on a second sprite over the house, n the level nearest to damage ÷ max HP × 10, at least 1 while damaged (`adr-jt21`); none at 0.
 - `shockwave`: `Wave` loops one cell ahead of the moving player, rotated.
-- `slime` (planned, step 8): `Move` loops while walking at full HP. The first hit from the player damages it and switches to `Move_Damaged`. The second hit kills it: `Die` plays once. `Kill` plays once when it hits the house (as the Spinner).
+- `slime` (step 8): `Move` loops while walking at full HP. The first hit (the player or a star) launches it: while it ricochets, the animation is paused and the sprite spins; when it stops, `Move_Damaged` loops from then on. The second hit kills it: `Die` plays once. `Kill` plays once when it hits the house (as the Spinner). The art faces right; the game flips it while the slime moves left.
 - `pickup_star` (planned, step 8): `Loop` loops (ping-pong) while the pickup lies on the field.
 - `power_shockwave` (planned, step 8): `Loop` loops (ping-pong) while the power-up lies on the field.
 - `hud`: `Clock` and `Skull` are still frames in the HUD bar and on the game over screen, each before its number.
