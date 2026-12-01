@@ -9,6 +9,7 @@ use game_kit::cell_area::{CellArea, CellAreaChanged, CellAreaSet, CellGrid};
 use game_kit::depth::SortAtArea;
 use game_kit::map::{Map, MapError};
 use game_kit::map_background::cell_dice;
+use game_kit::script::ScriptCommand;
 
 use crate::camera::{CELL_SIZE, MAP_ORIGIN};
 use crate::map::{CurrentMap, FOREST};
@@ -41,7 +42,69 @@ pub struct ForestPlugin;
 
 impl Plugin for ForestPlugin {
     fn build(&self, app: &mut App) {
-        app.add_systems(Update, draw_trees.after(CellAreaSet));
+        app.add_systems(
+            Update,
+            (
+                change_forest.before(CellAreaSet),
+                draw_trees.after(CellAreaSet),
+            ),
+        );
+    }
+}
+
+/// The script command `forest:<column>:<row>:<on|off>[:<width>:<height>]`: plants (`on`) or clears (`off`) forest
+/// cells, a rectangle of `width` x `height` cells (1 x 1 by default) with its top left at the cell (rows from the top,
+/// as on the F3 grid). The stub of the dynamic forest (step 8): the kit rebuilds the collision world, the trees are
+/// drawn again, and the swarm's fields and the slime spawn places are built again (`CellAreaChanged`).
+pub const FOREST_COMMAND: &str = "forest";
+
+/// The cells and the new state of a `forest` command, in grid cells (rows from the bottom) for a map `rows` high.
+/// `None` when the arguments are wrong.
+fn forest_command(args: &[String], rows: i32) -> Option<(Vec<IVec2>, bool)> {
+    let number = |s: &String| s.parse::<i32>().ok();
+    let (column, row, state, width, height) = match args {
+        [c, r, s] => (number(c)?, number(r)?, s, 1, 1),
+        [c, r, s, w, h] => (number(c)?, number(r)?, s, number(w)?, number(h)?),
+        _ => return None,
+    };
+    let filled = match state.as_str() {
+        "on" => true,
+        "off" => false,
+        _ => return None,
+    };
+    if width < 1 || height < 1 {
+        return None;
+    }
+    let top = rows - 1 - row;
+    let cells = (0..height)
+        .flat_map(|dy| (0..width).map(move |dx| IVec2::new(column + dx, top - dy)))
+        .collect();
+    Some((cells, filled))
+}
+
+fn change_forest(
+    mut script: MessageReader<ScriptCommand>,
+    map: Option<Res<CurrentMap>>,
+    mut forests: Query<&mut CellArea, With<Forest>>,
+) {
+    for command in script.read().filter(|c| c.name == FOREST_COMMAND) {
+        let parsed = map
+            .as_ref()
+            .and_then(|map| forest_command(&command.args, map.map.size.y));
+        let (Some((cells, filled)), Ok(mut area)) = (parsed, forests.single_mut()) else {
+            warn!(
+                "forest: `forest:<column>:<row>:<on|off>[:<width>:<height>]` got {:?}",
+                command.args
+            );
+            continue;
+        };
+        let changed = cells.iter().filter(|cell| area.set(**cell, filled)).count();
+        info!(
+            "forest: {} of {} cells set {} by script",
+            changed,
+            cells.len(),
+            if filled { "on" } else { "off" }
+        );
     }
 }
 
@@ -176,6 +239,43 @@ fn draw_trees(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn args(list: &[&str]) -> Vec<String> {
+        list.iter().map(|s| s.to_string()).collect()
+    }
+
+    #[test]
+    fn the_forest_command_names_a_cell_or_a_rectangle_from_the_top_left_with_rows_from_the_top() {
+        // A map 10 rows high: row 2 from the top is grid row 7.
+        assert_eq!(
+            forest_command(&args(&["4", "2", "off"]), 10),
+            Some((vec![IVec2::new(4, 7)], false))
+        );
+        // 3 wide, 2 high: rows 2 and 3 from the top, columns 4 to 6.
+        assert_eq!(
+            forest_command(&args(&["4", "2", "on", "3", "2"]), 10),
+            Some((
+                vec![
+                    IVec2::new(4, 7),
+                    IVec2::new(5, 7),
+                    IVec2::new(6, 7),
+                    IVec2::new(4, 6),
+                    IVec2::new(5, 6),
+                    IVec2::new(6, 6),
+                ],
+                true
+            ))
+        );
+        for bad in [
+            &["4", "2"][..],
+            &["4", "2", "maybe"],
+            &["x", "2", "on"],
+            &["4", "2", "on", "0", "1"],
+            &["4", "2", "on", "3"],
+        ] {
+            assert_eq!(forest_command(&args(bad), 10), None, "{bad:?}");
+        }
+    }
 
     fn grid(rows: &[&str]) -> CellGrid {
         let size = IVec2::new(rows[0].len() as i32, rows.len() as i32);

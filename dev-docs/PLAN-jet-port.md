@@ -4,25 +4,33 @@ Port the Pyxel game Jet into a new workspace game, `games/jet/`. This is not a 1
 
 Source brief: `~/Dark/pyxel/games/jet/BRIEF-port.md` (outside this repo). Step 0 copies its rules into `games/jet/docs/SPEC.md`, so the game docs do not depend on the Pyxel repo.
 
-## Resume here (2026-11-30)
+## Resume here (2026-12-01)
 
-**Steps 0 to 7b are done, committed and pushed** (`main`, last code commit `eddde15`). **Next: step 8 (extension points).** All the art for step 8 is drawn (2026-12-01); the step 8 questions below are still open.
+**Steps 0 to 8 are done, committed and pushed** (`main`). **Next: step 8b (revisit the house damage indicator), then step 9 (final check) and step 10 (migrate and delete this plan).**
 
-Art state (commits `717dfc4`, `9d14d34`; details in `games/jet/docs/art-tags.md`):
+Start of a session: run `./dev-scripts/rust.sh size`; read step 8b below, `games/jet/docs/SPEC.md` section 7 ("House damage") and `adr-jt21`.
 
-| File | State | Use in step 8 |
-|---|---|---|
-| `slime.aseprite` (64 × 64) | Drawn. Tags `Move`, `Move_Damaged` (orange recolour), `Die`, `Kill` | Second `EnemyKind`, HP 2: the first player hit switches `Move` to `Move_Damaged`, the second plays `Die`. `Kill` when it hits the house |
-| `pickup_star.aseprite` (32 × 32) | Drawn 2026-12-01 (was `diamond.aseprite`). Tag `Loop` 1–4, ping-pong. Yellow `#FFF400` added as palette index 30 | The first `PickupKind`; `Loop` plays while it lies on the field |
-| `power_shockwave.aseprite` (32 × 32) | Drawn 2026-12-01. Tag `Loop` 1–4, ping-pong. Colours already in the palette | The shockwave `PowerUp` (a wider shockwave through `PlayerStats`) |
+**Step 8b is a decision for the user, not code.** Ask before changing anything:
+
+1. Keep the ten-level gauge, change its rule (the tables under 8b), or use an entirely different indicator (the user said they may)?
+2. Must the indicator show the HP left exactly (one mark per HP), or only a rough share?
+3. How high may max HP go? The user said on 2026-12-01 that a power-up will raise the house's max HP later (`rm105`). There is no house HP power-up yet; `HouseDamage::max_hp` is 3 at the start, and `house_hp:<n>` sets it in a scripted run.
+4. If the art changes, the user draws it; agree the tag names first and list them in `art-tags.md` (the "When the user has drawn a file" steps below).
+
+What step 8 left (details under step 8 "Build order"; game rules in `games/jet/docs/balance.md`, b1 to b9):
+
+- The slime (2 × 2, HP 2, from level 3 at 20%) walks by its own flow fields (kit `blocked_for_body`, `adr-x67`), spawns only where its body can reach the house, and ricochets on its first hit (40 cells/s, 20 cells, bouncing, spinning). Play tested and accepted by the user.
+- Pickups (`pickup.rs`, `adr-jt24`): one pool every 12 s, 50/50 star or shockwave, at least 6 cells from the house, 10 s on the field. The shockwave power-up (+1 cell for its own 30 s, stacking) was play tested and accepted. The star burst (`stars.rs`, 10 kit projectiles) was seen in a scripted run, not yet play tested by the user.
+- The dynamic forest is a stub: `forest:<column>:<row>:<on|off>[:<width>:<height>]` (`rm104`).
+- First values to tune by play: the slime level and share (`spawning.rs`), the pickup gap, distance and time (`pickup.rs`), the ricochet speed, distance and spin (`ricochet.rs`).
+- Roadmap: `rm103` (move Jet mechanics to the kit with a second game), `rm104` (dynamic forest), `rm105` (more enemies, pickups, power-ups).
+- Not seen on screen: the stretched shockwave sprite (a scripted `hold` releases the key before a screenshot), a star hitting a slime, a slime killed in flight. A screenshot late in a run can come out black (seen before step 8 too).
 
 When the user has drawn a file:
 
-1. `./dev-scripts/aseprite.sh check <file> palette=games/jet/assets/art/palette.aseprite`. A colour outside the palette: show the list and ask which to add and which to merge (`adr-a8`). Add with `extend_palette`, merge with `remap_colors`. Then make the swatch strip in `palette.aseprite` match (one 8 px swatch per entry; no repo script does this yet).
+1. `./dev-scripts/aseprite.sh check <file> palette=games/jet/assets/art/palette.aseprite`. A colour outside the palette: show the list and ask which to add and which to merge (`adr-a8`). Add with `extend_palette`, merge with `remap_colors`. Then make the swatch strip in `palette.aseprite` match (one 8 px swatch per entry; no repo script does this yet; a one-off script was used on 2026-12-01).
 2. Agree the tag names with the user, and what each tag does in the game.
 3. Update the file's row in `art-tags.md` and the palette table. Commit only when the user says so.
-
-Step 8 questions answered by the user on 2026-12-01; the design and the open points are under step 8. Ask the open points before coding.
 
 ## History
 
@@ -60,6 +68,7 @@ Step 8 questions answered by the user on 2026-12-01; the design and the open poi
 | 6b | `8af24f4` | House max HP, ten-level gauge in `house_damage.aseprite` (`adr-jt21`) |
 | 7 | `61c2cd5` | `swarm_field.rs`, `swarm.rs` (flow field and steering, `adr-jt22`), `perf.rs` (`swarm`, `house_hp`, `JET_PERF`); kit `Mover`, `NavPlugin`, `MovementDebugPlugin` removed from Jet |
 | 7b | `eddde15` | Kit `flow_field.rs` and `steering.rs` (option B, `adr-x66`, `flow-fields.md`), Jet `swarm_field.rs` removed; `swarm.rs` lists what moves with a second game |
+| 8 | `1c75eca`, `5906cb0`, `2470fd7`, `04bb5a8`, and the forest stub | Kit `blocked_for_body` (`adr-x67`); enemy HP, the slime and its ricochet (`adr-jt23`), pickups and power-ups (`adr-jt24`), the star burst, the forest stub; `balance.md` |
 
 What step 5 builds on (all in `games/jet/src/`):
 
@@ -398,7 +407,7 @@ Each part ends with `lint`, `test` (the changed crates), a scripted run with `--
 3. Jet: size-class fields, the slime (spawn share, targets, ricochet). Done 2026-12-01, with the facing flip (the user) and spawn places per body width (the user chose this over moving a slime after the spawner picked a cut-off place, and to keep the map; `adr-jt23`). The ricochet stays in Jet: roadmap `rm103`. After the user's play test: the ricochet flies at 40 cells/s for 20 cells, bouncing, with a spin and the animation paused (b8 changed, b9 added).
 4. Jet: pickups, the spawn pool, the shockwave power-up. Done 2026-12-01 (`adr-jt24`): every 12 s, 50/50, at least 6 cells from the house; the shockwave sprite is stretched; the script command refuses forest and house cells (the user saw a test star on the house). After the play test: the shockwave power-up and stacking work; each pickup expires after 10 s.
 5. Jet: the star burst. Done 2026-12-01: `stars.rs`, kit `ProjectilePlugin`, enemies are `ProjectileTarget` until they die (an observer on `Dead`); `HouseStats::stars` 10.
-6. Jet: the forest stub, the SPEC, the roadmap item.
+6. Jet: the forest stub, the SPEC, the roadmap item. Done 2026-12-01: `forest:<column>:<row>:<on|off>[:<width>:<height>]` in `forest.rs`; seen: a Spinner walks through a gap cut in the left clump; roadmap `rm104` (dynamic forest) and `rm105` (more enemies, pickups, power-ups). **Step 8 is done.**
 
 ### 8b. Revisit the house damage indicator
 
@@ -428,7 +437,7 @@ A `Damage_9` scale that was looked at: level = 9 × damage ÷ (max HP − 1), ne
 
 Trade-offs: the player always sees `Damage_9` before the end, but the first hit looks worse at small max HP (`Damage_5` at max HP 3). `Damage_1` is used only from max HP 10. The steps stay uneven. Rejected: forcing the first hit to `Damage_1` and the last standing hit to `Damage_9` (at max HP 3 it jumps from 1 to 9).
 
-Inputs for the choice: how high max HP can go with power-ups (step 8 `PlayerStats` or a house stat), and whether the indicator must show the HP left exactly (for example one mark per HP) or only a rough share.
+Inputs for the choice: how high max HP can go with power-ups (the user, 2026-12-01: a power-up will raise it later, `rm105`; the house has `HouseStats` since step 8, for the star count), and whether the indicator must show the HP left exactly (for example one mark per HP) or only a rough share.
 
 ### 9. Final check
 

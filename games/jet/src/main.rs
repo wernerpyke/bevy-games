@@ -71,6 +71,7 @@ fn main() {
                     spawning::SPINNER_COMMAND,
                     spawning::SLIME_COMMAND,
                     pickup::PICKUP_COMMAND,
+                    forest::FOREST_COMMAND,
                     perf::SWARM_COMMAND,
                     perf::HOUSE_HP_COMMAND,
                     swarm::FIELD_COMMAND,

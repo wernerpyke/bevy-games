@@ -103,6 +103,18 @@ Open (ask the user what each screen shows before inventing it):
 - **The overlay mode:** the HUD over a full-window game view. It is computed and tested but not used; its transparent root and picking need a try. A `ViewportNode` spike if one UI tree for all modes is wanted (not checked on wasm).
 - Mouse to world must use the game viewport in every mode.
 
+### rm104. Jet: a forest that changes while playing (priority 60)
+
+Goal: the forest grows, burns or is cut while the game runs, so the field changes over a long game (Jet's brief, `games/jet/docs/SPEC.md` section 5, `adr-jt12`). The design is not set: ask the user how and when the forest changes (trees growing in at the edges, trees the slime or a power-up removes, a timer, the level).
+
+Considerations: the path is built and seen working (step 8 stub, 2026-12-01). Setting a cell of the forest `CellArea` makes the kit rebuild the collision world, redraws all trees, and rebuilds the flow fields of every body width and the slime spawn places (`swarm.rs`). The script command `forest:<column>:<row>:<on|off>[:<width>:<height>]` does it by hand. Known issues: a tree planted on the player, an enemy or a pickup leaves it inside the tree (decide what happens); a change can cut off a pocket, where an enemy then has no way to the house (today it switches targets); a full field rebuild takes about 3 ms, fine for a change now and then, not for every frame.
+
+### rm105. Jet: more enemy kinds, pickups and power-ups (priority 61)
+
+Goal: more variety after step 8 of the Jet port (the slime, the star, the shockwave power-up). Named by the user so far: a power-up that raises the number of stars in a burst (`HouseStats::stars`), and one that raises the house's max HP (then revisit the damage gauge, plan step 8b). Ideas from the brief: a pickup that kills every enemy on screen.
+
+Considerations: a new enemy kind is a row of `EnemyKind` (speed, width, HP, art; a new width gets its fields and spawn places with no other change, `adr-x67`). A new pickup is a row of `PickupKind` (art, weight) and an arm where it is collected (`adr-jt24`). Power-ups change only `PlayerStats` or `HouseStats`. Check the balance rules (`games/jet/docs/balance.md`) for each one, and add a rule when the user sets one. A pickup could blink in its last seconds before it expires (not asked for yet).
+
 ### rm103. Move Jet mechanics to the kit when a second game needs them (priority 70)
 
 Goal: general mechanics that Jet built stay in Jet until a second game needs them (`adr-x12`), then move to `game-kit` with their tests (`adr-w7`). Ask the user before each move. Candidates:
