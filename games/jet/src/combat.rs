@@ -15,9 +15,8 @@ use crate::house::{HealHouse, House, HouseDamage};
 use crate::input::Dir;
 use crate::player::{BlockedBy, Player, PlayerBlocked, PlayerSet, PlayerStats, Travel};
 
-/// The attack zone is this many cells across the direction of travel (times `PlayerStats::attack_width_scale`), and
-/// one cell deep, one cell ahead of the player's centre: where the shockwave is drawn.
-const ZONE_WIDTH_CELLS: f32 = 3.0;
+/// The attack zone is `PlayerStats::attack_width` cells across the direction of travel and this many cells deep, one
+/// cell ahead of the player's centre: where the shockwave is drawn.
 const ZONE_DEPTH_CELLS: f32 = 1.0;
 /// How long a kill's heal charge lasts. Each kill starts it again.
 const CHARGE_SECONDS: f32 = 2.0;
@@ -133,18 +132,18 @@ impl Plugin for CombatPlugin {
     }
 }
 
-/// The attack zone at one position of the player's centre.
-fn zone_at(centre: Vec2, dir: Dir, cell: f32, width_scale: f32) -> Rect {
+/// The attack zone at one position of the player's centre, `width` cells across.
+fn zone_at(centre: Vec2, dir: Dir, cell: f32, width: f32) -> Rect {
     let d = dir.vec();
     let across = Vec2::new(d.y.abs(), d.x.abs());
-    let half = (across * ZONE_WIDTH_CELLS * width_scale + d.abs() * ZONE_DEPTH_CELLS) * cell / 2.0;
+    let half = (across * width + d.abs() * ZONE_DEPTH_CELLS) * cell / 2.0;
     Rect::from_center_half_size(centre + d * cell, half)
 }
 
 /// The area the attack zone swept this frame, as the player's centre went from `from` to `to` going `dir`. A long
 /// frame cannot carry an enemy through the zone unhit.
-fn swept_zone(from: Vec2, to: Vec2, dir: Dir, cell: f32, width_scale: f32) -> Rect {
-    zone_at(from, dir, cell, width_scale).union(zone_at(to, dir, cell, width_scale))
+pub(crate) fn swept_zone(from: Vec2, to: Vec2, dir: Dir, cell: f32, width: f32) -> Rect {
+    zone_at(from, dir, cell, width).union(zone_at(to, dir, cell, width))
 }
 
 /// Every live enemy in the zone the moving player swept this frame is hit, unless the zone hit it before and it has
@@ -162,7 +161,7 @@ fn hit_in_zone(
             stroke.to,
             stroke.dir,
             CELL_SIZE,
-            stats.attack_width_scale,
+            stats.attack_width,
         );
         (zone, stroke.to)
     });
@@ -345,19 +344,19 @@ mod tests {
             (Dir::Left, Rect::new(85.0, 35.0, 95.0, 65.0)),
             (Dir::Right, Rect::new(105.0, 35.0, 115.0, 65.0)),
         ] {
-            assert_eq!(zone_at(centre, dir, 10.0, 1.0), zone, "{dir:?}");
+            assert_eq!(zone_at(centre, dir, 10.0, 3.0), zone, "{dir:?}");
         }
     }
 
     #[test]
-    fn the_width_scale_widens_the_zone_across_and_never_deepens_it() {
+    fn the_width_widens_the_zone_across_and_never_deepens_it() {
         let centre = Vec2::new(-40.0, 20.0);
         assert_eq!(
-            zone_at(centre, Dir::Up, 16.0, 2.0),
+            zone_at(centre, Dir::Up, 16.0, 6.0),
             Rect::new(-88.0, 28.0, 8.0, 44.0)
         );
         assert_eq!(
-            zone_at(centre, Dir::Left, 16.0, 0.5),
+            zone_at(centre, Dir::Left, 16.0, 1.5),
             Rect::new(-64.0, 8.0, -48.0, 32.0)
         );
     }
@@ -366,12 +365,12 @@ mod tests {
     fn the_swept_zone_covers_the_whole_step() {
         // Right from x 0 to 50 with cells of 10: zones from x 5 to 15 and from 55 to 65.
         assert_eq!(
-            swept_zone(Vec2::ZERO, Vec2::new(50.0, 0.0), Dir::Right, 10.0, 1.0),
+            swept_zone(Vec2::ZERO, Vec2::new(50.0, 0.0), Dir::Right, 10.0, 3.0),
             Rect::new(5.0, -15.0, 65.0, 15.0)
         );
         // Down from y 0 to -30.
         assert_eq!(
-            swept_zone(Vec2::ZERO, Vec2::new(0.0, -30.0), Dir::Down, 10.0, 1.0),
+            swept_zone(Vec2::ZERO, Vec2::new(0.0, -30.0), Dir::Down, 10.0, 3.0),
             Rect::new(-15.0, -45.0, 15.0, -5.0)
         );
     }

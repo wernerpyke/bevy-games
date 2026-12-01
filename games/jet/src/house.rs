@@ -24,7 +24,7 @@ const GAUGE_LEVELS: u32 = 10;
 /// The house's max HP at the start. A power-up may raise it later.
 const START_MAX_HP: u8 = 3;
 /// The house footprint in cells.
-const SIZE: i32 = 4;
+pub const SIZE: i32 = 4;
 /// Rows of the footprint that block, counted from the bottom.
 const SOLID_ROWS: i32 = 3;
 /// The pulse on each damage and heal: 1.0 → `PULSE_SCALE` → 1.0 over `PULSE_SECONDS`.

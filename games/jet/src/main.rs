@@ -9,6 +9,7 @@ mod hud;
 mod input;
 mod map;
 mod perf;
+mod pickup;
 mod player;
 mod ricochet;
 mod spawning;
@@ -68,6 +69,7 @@ fn main() {
                     spawning::LEVEL_COMMAND,
                     spawning::SPINNER_COMMAND,
                     spawning::SLIME_COMMAND,
+                    pickup::PICKUP_COMMAND,
                     perf::SWARM_COMMAND,
                     perf::HOUSE_HP_COMMAND,
                     swarm::FIELD_COMMAND,
@@ -93,6 +95,7 @@ fn main() {
             perf::PerfPlugin,
             swarm::SwarmPlugin,
             ricochet::RicochetPlugin,
+            pickup::PickupPlugin,
         ))
         .run();
 }

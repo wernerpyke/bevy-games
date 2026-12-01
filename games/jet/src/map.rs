@@ -144,6 +144,7 @@ fn load_hook(In(load): In<MapLoad>, world: &mut World) {
     });
     world.insert_resource(HouseCell(house));
     crate::flow::reset_counts(world);
+    crate::pickup::reset(world);
     let _ = world.run_system_cached(number_rows_like_the_file);
     let _ = world.run_system_cached(crate::house::spawn_house);
     let _ = world.run_system_cached(crate::forest::spawn_forest);

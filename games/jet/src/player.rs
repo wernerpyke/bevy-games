@@ -42,17 +42,43 @@ const WAVE: &str = "Wave";
 #[derive(Component)]
 pub struct Player;
 
-/// The player's values that a power-up can change later (`SPEC.md` section 12). The one place they live.
+/// The width of the attack zone and the shockwave art with no power-up, in cells.
+pub const BASE_ATTACK_WIDTH: f32 = 3.0;
+
+/// The player's values that power-ups change (`pickup.rs`). The one place they live.
 #[derive(Resource, Clone, Copy, Debug, PartialEq)]
 pub struct PlayerStats {
-    /// Scales the width of the attack zone and the shockwave sprite, never their depth (Q5, 2026-11-29).
-    pub attack_width_scale: f32,
+    /// The width of the attack zone across the direction of travel, in cells. The shockwave sprite is stretched to
+    /// it. Power-ups change only the width, never the depth (Q5, 2026-11-29).
+    pub attack_width: f32,
 }
 
 impl Default for PlayerStats {
     fn default() -> Self {
         PlayerStats {
-            attack_width_scale: 1.0,
+            attack_width: BASE_ATTACK_WIDTH,
+        }
+    }
+}
+
+/// The shockwave sprite ahead of the moving player.
+#[derive(Component)]
+struct ShockwaveSprite;
+
+/// The shockwave sprite's x scale for an attack zone `width` cells wide: the art is `BASE_ATTACK_WIDTH` cells wide
+/// and is stretched (the user, 2026-12-01).
+fn shockwave_scale(width: f32) -> f32 {
+    width / BASE_ATTACK_WIDTH
+}
+
+/// Keeps the shockwave sprite as wide as the attack zone, also when a power-up starts or ends while the player moves.
+fn fit_shockwave(
+    stats: Res<PlayerStats>,
+    mut sprites: Query<(&mut Transform, Ref<ShockwaveSprite>)>,
+) {
+    for (mut transform, marker) in &mut sprites {
+        if stats.is_changed() || marker.is_added() {
+            transform.scale.x = shockwave_scale(stats.attack_width);
         }
     }
 }
@@ -106,7 +132,13 @@ impl Plugin for PlayerPlugin {
             .add_message::<PlayerBlocked>()
             .add_systems(
                 Update,
-                (steer, move_player, shake_at_wall, show_motion)
+                (
+                    steer,
+                    move_player,
+                    shake_at_wall,
+                    show_motion,
+                    fit_shockwave,
+                )
                     .chain()
                     .in_set(PlayerSet),
             );
@@ -273,11 +305,12 @@ fn show_motion(
                         ));
                         parent.spawn((
                             Attached,
+                            ShockwaveSprite,
                             Sprite::default(),
                             tag_animation(&server, SHOCKWAVE_ART, WAVE),
                             // The art faces up, so its width is local x.
                             Transform::from_xyz(0.0, CELL_SIZE, 0.0).with_scale(Vec3::new(
-                                stats.attack_width_scale,
+                                shockwave_scale(stats.attack_width),
                                 1.0,
                                 1.0,
                             )),
@@ -303,6 +336,13 @@ fn show_motion(
 mod tests {
     use super::*;
     use game_kit::outline;
+
+    #[test]
+    fn the_shockwave_art_is_stretched_to_the_width_of_the_attack_zone() {
+        assert_eq!(shockwave_scale(BASE_ATTACK_WIDTH), 1.0);
+        assert_eq!(shockwave_scale(4.0), 4.0 / 3.0);
+        assert_eq!(shockwave_scale(6.0), 2.0);
+    }
 
     fn edges_of(rects: &[Rect]) -> Vec<Edge> {
         outline::build(rects)

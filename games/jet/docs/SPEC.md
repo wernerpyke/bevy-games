@@ -136,7 +136,7 @@ A hit that does not kill launches the slime like a billiard ball (the user, 2026
 
 ### The player attacks
 
-- The moving player is the weapon. The attack zone is a strip 3 cells wide, one cell ahead of the player, across the direction of travel: where the shockwave is drawn. It covers the whole step of each frame, so a fast frame cannot pass an enemy (`adr-jt20`). `PlayerStats::attack_width_scale` widens the zone and the shockwave for a power-up, never deepens it. An enemy is hit when its hit box (its body square) overlaps the zone.
+- The moving player is the weapon. The attack zone is a strip 3 cells wide, one cell ahead of the player, across the direction of travel: where the shockwave is drawn. It covers the whole step of each frame, so a fast frame cannot pass an enemy (`adr-jt20`). `PlayerStats::attack_width` (3 cells, plus 1 per running shockwave power-up, section 7 "Pickups and power-ups") sets the width of the zone; the shockwave sprite is stretched to it. A power-up never deepens it. An enemy is hit when its hit box (its body square) overlaps the zone.
 - Each hit takes 1 HP. One sweep hits an enemy once: the zone does not hit it again until it has been outside the zone for a frame; a player who stops has no zone (b2).
 - The hit that takes the last HP kills: the enemy stops, is marked dead at once (so no check sees it again, `adr-jt11`), plays `Die` once, shows a burst of particles, and is removed when the animation ends. Two hits on the last HP in one frame kill once.
 - Each player kill gives the player a heal charge for 2 s. Each player kill resets the 2 s. A hit that does not kill gives nothing (b5).
@@ -159,6 +159,19 @@ The house has a max HP, 3 at the start (a power-up may raise it later). Damage =
 The gauge is a sprite of `house_damage.aseprite` at the house's position, above it. The user tunes each level in Aseprite (the tag's frames, direction and durations); the code only picks the tag.
 
 Each damage and each heal makes the house pulse: scale 1.0 → 1.2 → 1.0 about its centre, 0.1 s in all.
+
+### Pickups and power-ups (step 8, 2026-12-01)
+
+One spawn pool for all of them (`src/pickup.rs`). Every 12 s of game time (first value, tuned by play) a kind is drawn by weight (first values 50/50) and put on a random free field cell: not forest, not the house, not another pickup, and at least 6 cells (first value) from the house footprint. A pickup loops its `Loop` tag (ping-pong). It can be collected for 10 s of game time, then it goes (the user, after a play test, 2026-12-01). Pause stops the timer; F1 and a restart remove the pickups and the power-ups.
+
+The player collects a pickup by sweeping the attack zone over it (the zone of the frame, as for hits).
+
+| Kind | Art | Effect |
+|---|---|---|
+| Star | `pickup_star.aseprite` | The house launches a burst of stars (step 8 part 5). |
+| Shockwave | `power_shockwave.aseprite` | The attack zone is 1 cell wider for 30 s of game time (b6). Each one has its own 30 s; they stack (3, 4, 5 cells, ...), with no cap. The shockwave sprite is stretched to the width. No HUD shows it. |
+
+Script command: `pickup:<star|shockwave>:<column>:<row>` (rows from the top) puts one on a free field cell, also near the house; a forest or house cell is refused with a warning.
 
 ### Healing
 

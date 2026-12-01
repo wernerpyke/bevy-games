@@ -74,10 +74,10 @@ Tag use in the game (from `SPEC.md`):
 - `spinner`: `Move` loops while walking (not rotated). `Die` plays once when the player kills it. `Kill` plays once when it hits the house.
 - `house`: `Idle` loops. `Hurt` and `Heal` play once on a hit and a heal, then `Idle` again.
 - `house_damage`: `Damage_<n>` loops on a second sprite over the house, n the level nearest to damage ÷ max HP × 10, at least 1 while damaged (`adr-jt21`); none at 0.
-- `shockwave`: `Wave` loops one cell ahead of the moving player, rotated.
+- `shockwave`: `Wave` loops one cell ahead of the moving player, rotated, and stretched across to the attack zone width (3 cells with no power-up, the art's width; 4 with one shockwave power-up).
 - `slime` (step 8): `Move` loops while walking at full HP. The first hit (the player or a star) launches it: while it ricochets, the animation is paused and the sprite spins; when it stops, `Move_Damaged` loops from then on. The second hit kills it: `Die` plays once. `Kill` plays once when it hits the house (as the Spinner). The art faces right; the game flips it while the slime moves left.
-- `pickup_star` (planned, step 8): `Loop` loops (ping-pong) while the pickup lies on the field.
-- `power_shockwave` (planned, step 8): `Loop` loops (ping-pong) while the power-up lies on the field.
+- `pickup_star` (step 8): `Loop` loops (ping-pong) while the star pickup lies on the field. The stars of the burst (part 5) show one random still frame each.
+- `power_shockwave` (step 8): `Loop` loops (ping-pong) while the power-up lies on the field.
 - `hud`: `Clock` and `Skull` are still frames in the HUD bar and on the game over screen, each before its number.
 - `particles`: `Blood` on a kill, `Ice` off the house on damage (a light dusting), `Heal` on the house and the player on a heal. Each event plays layers of effect files in `assets/effects/` (`kill_*`, `house_*`, `heal_*`; motion, size, fade), listed back to front in `effects.rs`. A layer shows its look at the drawn size or 2× (the kit crops each look to a square of its visible pixels: `Blood` 16, `Ice` 12, `Heal` 20 px), so no pixel is lost. Each frame is one shape, and the frames of a tag play over each particle's life; the user tunes the files.
 
