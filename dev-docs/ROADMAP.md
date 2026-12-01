@@ -111,7 +111,7 @@ Considerations: the path is built and seen working (step 8 stub, 2026-12-01). Se
 
 ### rm105. Jet: more enemy kinds, pickups and power-ups (priority 61)
 
-Goal: more variety after step 8 of the Jet port (the slime, the star, the shockwave power-up). Named by the user so far: a power-up that raises the number of stars in a burst (`HouseStats::stars`), and one that raises the house's max HP (then revisit the damage gauge, plan step 8b). Ideas from the brief: a pickup that kills every enemy on screen.
+Goal: more variety after step 8 of the Jet port (the slime, the star, the shockwave power-up). Named by the user so far: a power-up that raises the number of stars in a burst (`HouseStats::stars`), and one that raises the house's max HP (the liquid fill shows any max HP with no new art, `adr-jt25`; `HouseDamage` holds the max HP). Ideas from the brief: a pickup that kills every enemy on screen.
 
 Considerations: a new enemy kind is a row of `EnemyKind` (speed, width, HP, art; a new width gets its fields and spawn places with no other change, `adr-x67`). A new pickup is a row of `PickupKind` (art, weight) and an arm where it is collected (`adr-jt24`). Power-ups change only `PlayerStats` or `HouseStats`. Check the balance rules (`games/jet/docs/balance.md`) for each one, and add a rule when the user sets one. A pickup could blink in its last seconds before it expires (not asked for yet).
 

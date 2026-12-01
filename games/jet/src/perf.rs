@@ -133,7 +133,7 @@ fn house_hp(
             warn!("perf: `house_hp:<n>` got {:?}", command.args);
             continue;
         };
-        *house = HouseDamage::new(0, n.clamp(1, 255) as u8);
+        *house = HouseDamage::new(0, n.clamp(1, 254) as u8);
         info!("perf: house max HP {n}");
     }
 }

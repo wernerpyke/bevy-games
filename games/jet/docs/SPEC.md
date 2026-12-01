@@ -27,7 +27,7 @@ The port is not 1:1. It keeps the player's feel and the core loop, and adds a la
 2. The player dashes through them. The moving player is the weapon.
 3. A Spinner that reaches the house damages it. A kill gives a short heal charge, and the player spends it by running into the house.
 4. Spawns speed up over the first minute, then the groups slowly grow.
-5. When the hits take the house's last HP (the 3rd hit at the start), the house is destroyed and the game is over. A key restarts.
+5. When a hit pushes the damage above the house's max HP (the 4th hit at the start), the house is destroyed and the game is over. A key restarts.
 
 ## 4. Player
 
@@ -144,19 +144,22 @@ A hit that does not kill launches the slime like a billiard ball (the user, 2026
 
 ### House damage
 
-The house has a max HP, 3 at the start (a power-up may raise it later). Damage = enemy hits − heals, 1 HP each (b4). It starts at 0 and never goes below 0. When the damage reaches the max HP, the house is destroyed: game over (section 9). The house itself keeps its look (`Idle`, with `Hurt` on a hit and `Heal` on a heal). A gauge drawn over the house shows the damage as a part of the max HP (`adr-jt19`, `adr-jt21`):
+The house has a max HP, 3 at the start (a power-up may raise it later). Damage = enemy hits − heals, 1 HP each (b4). It starts at 0 and never goes below 0. At damage = max HP the house is full and still stands, and a heal still works. A hit that pushes the damage above the max HP destroys the house: game over (section 9). The house itself keeps its look (`Idle`, with `Hurt` on a hit and `Heal` on a heal). A red liquid fills the house interior from the floor and shows the damage as a part of the max HP (`adr-jt25`):
 
-- The gauge has ten levels, tags `Damage_1` to `Damage_10` (ping-pong loops).
-- The level is the one nearest to damage ÷ max HP × 10 (a half rounds up), and at least 1 while there is any damage. At 0 damage there is no gauge.
+- The interior is 72 px wide, and full is 63 px high: up to the row where the roof begins.
+- Height = damage ÷ max HP × 63, to the nearest whole art pixel. At 0 damage there is no fill.
+- The fill is a solid bar of `#EF0000` at 70% alpha (the game draws it), with the sloshing surface on top: `Loop` of `house_damage.aseprite` (ping-pong, its `damage` layer at 70% opacity). The surface's solid bottom row is the fill's top row.
+- On each hit and heal the height eases out to its new value over 0.3 s.
+- At full, the surface rises into the roof and crosses the roof line by a few pixels on some frames.
 
-| Damage (max HP 3) | Gauge overlay |
-|---|---|
-| 0 | None |
-| 1 | `Damage_3` |
-| 2 | `Damage_7` |
-| 3 | `Damage_10`: destroyed, game over |
+| Max HP | Fill height after each hit (px) | Destroyed on hit |
+|---|---|---|
+| 3 | 21, 42, 63 | 4 |
+| 4 | 16, 32, 47, 63 | 5 |
+| 5 | 13, 25, 38, 50, 63 | 6 |
+| 7 | 9 per hit | 8 |
 
-The gauge is a sprite of `house_damage.aseprite` at the house's position, above it. The user tunes each level in Aseprite (the tag's frames, direction and durations); the code only picks the tag.
+The user tunes the surface's look and speed in Aseprite. The interior size is in code (`house.rs`), in `house.aseprite` pixels.
 
 Each damage and each heal makes the house pulse: scale 1.0 → 1.2 → 1.0 about its centre, 0.1 s in all.
 
@@ -177,7 +180,7 @@ Script command: `pickup:<star|shockwave>:<column>:<row>` (rows from the top) put
 
 1. A kill gives a heal charge for 2 s. The player is teal-green while charged.
 2. While charged, the player runs into a solid house cell (not the roof row).
-3. House damaged: the damage goes down by 1, the gauge follows, the charge is used and the player is drawn as normal again, the house pulses.
+3. House damaged (full included): the damage goes down by 1, the fill follows, the charge is used and the player is drawn as normal again, the house pulses.
 4. House not damaged: nothing happens and the player keeps the charge.
 5. 2 s with no kill: the charge is lost.
 

@@ -70,7 +70,7 @@
 
 **How to apply.** Use the kit app states (`AppState::GameOver`, `state_root`). A restart resets everything: enemies, house, timers, difficulty, player and HUD counts.
 
-**Changed 2026-11-30:** the house is destroyed when its HP reaches 0, so the 3rd hit at the start max HP of 3 (`adr-jt21`).
+**Changed 2026-11-30:** the house is destroyed when its HP reaches 0, so the 3rd hit at the start max HP of 3 (`adr-jt21`). **Changed 2026-12-01:** the house is destroyed by a hit that pushes the damage above the max HP, so the 4th hit at the start max HP of 3 (`adr-jt25`).
 
 ## adr-jt9. The HUD shows survival time and kill count (2026-11-26)
 
@@ -160,7 +160,7 @@
 
 **Rationale.** The art is now black line art with hand shading (`adr-jt5`). A tint multiplies colours, so it cannot recolour black, and it would change the shading too. A palette swap would need a mapping for every shade the user adds. Drawn frames need no shader code, and they let a state look different in more than colour (cracks or smoke on a damaged house, for example).
 
-**How to apply.** A colour state is a tag. The names are agreed in `art-tags.md` before the code plays them: **Changed 2026-11-29:** the heal charge is an overlay too: a second sprite of `player.aseprite` loops `Charged` over the player while the charge lasts (it replaced `IdleCharged` and `MoveCharged`). Also changed 2026-11-29: the house damage is a gauge drawn over the house, not a recoloured house: a second sprite plays `Damage_1` to `Damage_3` (ping-pong tags the user tunes in Aseprite), and none at 0 damage. Damage is hits − heals. Changed 2026-11-30: ten levels in `house_damage.aseprite`, picked from damage ÷ max HP (`adr-jt21`). When a tag is missing, the game logs a warning and keeps the current look; it does not recolour. This answers Q9 of the port plan.
+**How to apply.** A colour state is a tag. The names are agreed in `art-tags.md` before the code plays them: **Changed 2026-11-29:** the heal charge is an overlay too: a second sprite of `player.aseprite` loops `Charged` over the player while the charge lasts (it replaced `IdleCharged` and `MoveCharged`). Also changed 2026-11-29: the house damage is a gauge drawn over the house, not a recoloured house: a second sprite plays `Damage_1` to `Damage_3` (ping-pong tags the user tunes in Aseprite), and none at 0 damage. Damage is hits − heals. Changed 2026-11-30: ten levels in `house_damage.aseprite`, picked from damage ÷ max HP (`adr-jt21`). Changed 2026-12-01: the gauge is a liquid fill, a bar in a code colour under the user's sloshing surface (`adr-jt25`), the one exception to this rule. When a tag is missing, the game logs a warning and keeps the current look; it does not recolour. This answers Q9 of the port plan.
 
 ## adr-jt20. The attack zone is the shockwave strip, swept over the frame; a power-up widens it with one scale (2026-11-29)
 
@@ -177,6 +177,8 @@
 **Rationale.** A power-up will raise the max HP later. A gauge tied to the damage count would need new art for each max HP; a gauge of the damage share works for any max HP with the same ten tags. The user chose "destroyed at 0 HP" over keeping the 4 hits of the Pyxel game, so max HP means what it says.
 
 **How to apply.** Change the max HP only on the house's `HouseDamage`, never with a second constant. The code knows the number of gauge levels (10); a new level count is a new set of tags and one constant. The gauge file is separate from `house.aseprite`, so the house frames and the gauge frames are tuned on their own.
+
+**Changed 2026-12-01:** the ten-level gauge is replaced by a liquid fill, and the house is destroyed only by a hit past full (`adr-jt25`). The max HP stays.
 
 ## adr-jt22. Spinners move by a flow field with steering, in Jet; the kit `Mover` is removed from Jet (2026-11-30)
 
@@ -201,3 +203,11 @@
 **Rationale.** All from the user (2026-12-01): one pool, so the mix and the rate are tuned in one place by play; collection by the attack zone, the player's only way of touching the world. At first a pickup had no expiry; after a play test the same day the user gave each one 10 s. The kit `Collectable` collects on a touch of the player's feet and needs a map legend kind, which fits neither rule, so Jet keeps its own until a second game wants collection by an area. Stretching the 3-cell shockwave art is not a whole pixel scale; the user chose it over drawing a tag per width.
 
 **How to apply.** A new kind is a row of the `PickupKind` table (art, weight) and an arm where it is collected. The values (gap, distance, time on the field, power-up time) are at the top of `pickup.rs`, tuned by play. Rule b6 in `balance.md`. Power-ups change only `PlayerStats`.
+
+## adr-jt25. A liquid fills the house as it takes damage; a hit past full destroys it (2026-12-01)
+
+**Decision.** The ten-level gauge of `adr-jt21` is replaced. A red liquid fills the house interior from the floor: its height is damage ÷ max HP of the 63 px between the floor and the row where the roof begins, to the nearest whole art pixel. The fill is a solid bar of `#EF0000` at 70% alpha drawn by the game, with a sloshing surface on top: the user's ping-pong `Loop` in `house_damage.aseprite` (72 × 17, the `damage` layer at 70% opacity), whose solid bottom row is the fill's top row. The bar stops under that row, so the two alphas never overlap. The height eases out over 0.3 s on each hit and heal. The house is destroyed only by a hit that pushes the damage above the max HP: a full house still stands and can be healed, so with the start max HP of 3 the 4th hit ends the game.
+
+**Rationale.** The user asked for an exact picture of the damage share (2026-12-01): the ten levels could not show every max HP evenly, and the destroying hit always showed `Damage_10`, which the game-over screen covered at once, so most tags were never seen. A height in pixels works for any max HP a power-up gives (`rm105`) with one animation. Full is set where the roof begins, so the slosh mostly stays inside the house outline at any max HP. The 70% alpha lets the window and the house shading show through. The user chose a code colour for the bar over a stretched art strip (an exception to `adr-jt19`, which still holds for every other colour state), and a smooth change over a jump. "Destroyed past full" makes a full house a visible last chance.
+
+**How to apply.** The interior size and the fill values are constants at the top of `house.rs`, in `house.aseprite` pixels. If the house art changes its interior, change them there. Change the max HP only on `HouseDamage`. The slosh's look and speed are tuned in Aseprite. Replaces `adr-jt21`'s gauge; its max HP rule stays.

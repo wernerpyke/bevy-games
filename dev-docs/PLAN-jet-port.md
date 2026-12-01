@@ -6,11 +6,11 @@ Source brief: `~/Dark/pyxel/games/jet/BRIEF-port.md` (outside this repo). Step 0
 
 ## Resume here (2026-12-01)
 
-**Steps 0 to 8 are done, committed and pushed** (`main`). **Next: step 8b (revisit the house damage indicator), then step 9 (final check) and step 10 (migrate and delete this plan).**
+**Steps 0 to 8 and 8b are done, play tested, committed and pushed** (`main`). Step 8b is the liquid fill (`adr-jt25`), accepted by the user on 2026-12-01. **Next: step 9 (final check), then step 10 (migrate and delete this plan).**
 
-Start of a session: run `./dev-scripts/rust.sh size`; read step 8b below, `games/jet/docs/SPEC.md` section 7 ("House damage") and `adr-jt21`.
+Start of a session: run `./dev-scripts/rust.sh size`; read step 8b below, `games/jet/docs/SPEC.md` section 7 ("House damage") and `adr-jt25`.
 
-**Step 8b is a decision for the user, not code.** Ask before changing anything:
+Step 8b questions (all answered 2026-12-01, "Agreed" under 8b):
 
 1. Keep the ten-level gauge, change its rule (the tables under 8b), or use an entirely different indicator (the user said they may)?
 2. Must the indicator show the HP left exactly (one mark per HP), or only a rough share?
@@ -69,6 +69,7 @@ When the user has drawn a file:
 | 7 | `61c2cd5` | `swarm_field.rs`, `swarm.rs` (flow field and steering, `adr-jt22`), `perf.rs` (`swarm`, `house_hp`, `JET_PERF`); kit `Mover`, `NavPlugin`, `MovementDebugPlugin` removed from Jet |
 | 7b | `eddde15` | Kit `flow_field.rs` and `steering.rs` (option B, `adr-x66`, `flow-fields.md`), Jet `swarm_field.rs` removed; `swarm.rs` lists what moves with a second game |
 | 8 | `1c75eca`, `5906cb0`, `2470fd7`, `04bb5a8`, and the forest stub | Kit `blocked_for_body` (`adr-x67`); enemy HP, the slime and its ricochet (`adr-jt23`), pickups and power-ups (`adr-jt24`), the star burst, the forest stub; `balance.md` |
+| 8b | the liquid fill commit | The house damage is a liquid fill; a hit past full destroys the house (`adr-jt25`) |
 
 What step 5 builds on (all in `games/jet/src/`):
 
@@ -409,7 +410,7 @@ Each part ends with `lint`, `test` (the changed crates), a scripted run with `--
 5. Jet: the star burst. Done 2026-12-01: `stars.rs`, kit `ProjectilePlugin`, enemies are `ProjectileTarget` until they die (an observer on `Dead`); `HouseStats::stars` 10.
 6. Jet: the forest stub, the SPEC, the roadmap item. Done 2026-12-01: `forest:<column>:<row>:<on|off>[:<width>:<height>]` in `forest.rs`; seen: a Spinner walks through a gap cut in the left clump; roadmap `rm104` (dynamic forest) and `rm105` (more enemies, pickups, power-ups). **Step 8 is done.**
 
-### 8b. Revisit the house damage indicator
+### 8b. Revisit the house damage indicator (done)
 
 Decided 2026-11-30: keep the current gauge rule until here, then look at it again. The user may choose an entirely different visual indicator, so ask before any change.
 
@@ -437,7 +438,23 @@ A `Damage_9` scale that was looked at: level = 9 × damage ÷ (max HP − 1), ne
 
 Trade-offs: the player always sees `Damage_9` before the end, but the first hit looks worse at small max HP (`Damage_5` at max HP 3). `Damage_1` is used only from max HP 10. The steps stay uneven. Rejected: forcing the first hit to `Damage_1` and the last standing hit to `Damage_9` (at max HP 3 it jumps from 1 to 9).
 
-Inputs for the choice: how high max HP can go with power-ups (the user, 2026-12-01: a power-up will raise it later, `rm105`; the house has `HouseStats` since step 8, for the star count), and whether the indicator must show the HP left exactly (for example one mark per HP) or only a rough share.
+#### Agreed 2026-12-01: a liquid fill replaces the ten-level gauge
+
+**Built 2026-12-01.** The user drew the slosh on the house canvas (`house_damage2.aseprite`, teal line `#19959C` on `outline` at y 50, where the roof begins), set the `damage` layer to 70% opacity, and kept `outline` (hidden). Claude cropped it to x 28–99, y 34–50 (72 × 17) and saved it as `house_damage.aseprite`; the copy was deleted. Code in `house.rs` (`FillBar`, `Slosh`, `Fill`, `fill_layout`, `eased_fill`, `HouseDamage::fill_height`; destroyed when damage > max HP). Tests: 3 new, 3 changed (incl. `combat.rs`), each seen to fail when its line is broken. `house_hp` caps at 254 (damage must fit in a `u8`). Seen in a scripted run (max HP 3): fills of a third, two thirds, full (the slosh in the roof, crossing the roof line by a few pixels), the window showing through, no seam, the 4th hit ends the game. The layer opacity comes through `bevy_aseprite_ultra`. Not seen: the easing and the slosh in motion. Docs: `adr-jt25` (and notes on `adr-jt8`, `adr-jt19`, `adr-jt21`), SPEC sections 3, 7 and healing, `art-tags.md`, the game README, `rm105`.
+
+| Topic | Answer |
+|---|---|
+| The fill | A solid `#EF0000` bar, colour from a code constant, 70% alpha, across the house interior (x 28–99, 72 px), from the floor (y 113) up. Height = damage ÷ max HP × 63 px, rounded to whole art pixels. 100% = the bar's top directly below the teal line (the roof begins at y 50), so the slosh mostly fits inside the roof |
+| The slosh | `Loop` of the `damage` layer, drawn on top of the bar: its solid bottom row covers the bar's top row. The user sets the layer's alpha to 70% in Aseprite. The bar stops 1 px lower, under the slosh's bottom row, so the two alphas do not stack into a darker seam |
+| The window | Shows through the 70% alpha |
+| Movement | The bar's height changes smoothly on a hit and on a heal |
+| Game over | When a hit pushes the damage above 100%. Start max HP stays 3: the 4th hit destroys the house |
+| The art file | After the code is agreed: remove `outline`, crop the canvas to the slosh (72 × 17), the slosh on the bottom row. The code places it by the interior position |
+| At 0 damage | Bar and slosh hidden |
+
+Heights at max HP 3 to 7 (63 px): 3 → 21, 42, 63; 4 → 16, 32, 47, 63; 5 → 13, 25, 38, 50, 63; 6 → 11, 21, 32, 42, 53, 63; 7 → 9 per HP. At 100% the slosh crosses the roof line by a few pixels on some frames (frames 1, 2, 7, 8 most).
+
+Inputs for the choice (before 2026-12-01): how high max HP can go with power-ups (the user, 2026-12-01: a power-up will raise it later, `rm105`; the house has `HouseStats` since step 8, for the star count), and whether the indicator must show the HP left exactly (for example one mark per HP) or only a rough share.
 
 ### 9. Final check
 
