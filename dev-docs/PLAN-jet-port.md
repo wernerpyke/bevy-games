@@ -4,7 +4,27 @@ Port the Pyxel game Jet into a new workspace game, `games/jet/`. This is not a 1
 
 Source brief: `~/Dark/pyxel/games/jet/BRIEF-port.md` (outside this repo). Step 0 copies its rules into `games/jet/docs/SPEC.md`, so the game docs do not depend on the Pyxel repo.
 
-## Status (2026-11-29): resume here
+## Resume here (2026-11-30)
+
+**Steps 0 to 7b are done, committed and pushed** (`main`, last code commit `eddde15`). **Next: step 8 (extension points).** All the art for step 8 is drawn (2026-12-01); the step 8 questions below are still open.
+
+Art state (commits `717dfc4`, `9d14d34`; details in `games/jet/docs/art-tags.md`):
+
+| File | State | Use in step 8 |
+|---|---|---|
+| `slime.aseprite` (64 × 64) | Drawn. Tags `Move`, `Move_Damaged` (orange recolour), `Die`, `Kill` | Second `EnemyKind`, HP 2: the first player hit switches `Move` to `Move_Damaged`, the second plays `Die`. `Kill` when it hits the house |
+| `pickup_star.aseprite` (32 × 32) | Drawn 2026-12-01 (was `diamond.aseprite`). Tag `Loop` 1–4, ping-pong. Yellow `#FFF400` added as palette index 30 | The first `PickupKind`; `Loop` plays while it lies on the field |
+| `power_shockwave.aseprite` (32 × 32) | Drawn 2026-12-01. Tag `Loop` 1–4, ping-pong. Colours already in the palette | The shockwave `PowerUp` (a wider shockwave through `PlayerStats`) |
+
+When the user has drawn a file:
+
+1. `./dev-scripts/aseprite.sh check <file> palette=games/jet/assets/art/palette.aseprite`. A colour outside the palette: show the list and ask which to add and which to merge (`adr-a8`). Add with `extend_palette`, merge with `remap_colors`. Then make the swatch strip in `palette.aseprite` match (one 8 px swatch per entry; no repo script does this yet).
+2. Agree the tag names with the user, and what each tag does in the game.
+3. Update the file's row in `art-tags.md` and the palette table. Commit only when the user says so.
+
+Questions for step 8 (ask, do not decide): step 8 was planned as stubs with no gameplay, so is the slime (and the pickup and the power-up) playable in step 8 or only a stub; the slime's hit box and collision size (it is 2 × 2 cells, the Spinner 1); its speed; when slimes spawn (level, share of a group); whether a hit slime stops for a moment; how a pickup and a power-up are collected and what exactly they do.
+
+## History
 
 **Steps 0 to 4 and 4b are done, play tested, committed and pushed** (`main`). Since step 4 (2026-11-28):
 
@@ -12,15 +32,15 @@ Source brief: `~/Dark/pyxel/games/jet/BRIEF-port.md` (outside this repo). Step 0
 - `cc14c6c`: step 4b, the game gives the map cell size and map files have no `cell:` line (`adr-x64`).
 - `5231ccb`: the house tag is `Idle` (the user renamed `Smoke` and merged the smoke layer).
 - `1c58013`: black line art on snow, ground `#F4F8FB` (palette index 14), every backdrop the snow colour (`adr-jt5` updated).
-- The palette has 30 colours (`art-tags.md`): indexes 15 to 20 for shading, 21 to 25 added by the user, 26 to 28 the slime greens, 29 the slime orange (2026-11-30).
-- New art for step 8 (2026-11-30): `slime.aseprite` (64 × 64, HP 2: `Move`, then `Move_Damaged` after the first hit, `Die` on the second, `Kill` at the house), `diamond.aseprite` (pickup, empty), `power_shockwave.aseprite` (power-up, empty).
+- The palette has 31 entries (`art-tags.md`): indexes 15 to 20 for shading, 21 to 25 added by the user, 26 to 28 the slime greens, 29 the slime orange (2026-11-30), 30 the star pickup yellow (2026-12-01).
+- New art for step 8 (2026-11-30): `slime.aseprite` (64 × 64, HP 2: `Move`, then `Move_Damaged` after the first hit, `Die` on the second, `Kill` at the house), `diamond.aseprite` (pickup, empty; drawn and renamed `pickup_star.aseprite` on 2026-12-01), `power_shockwave.aseprite` (power-up, empty; drawn on 2026-12-01).
 - `3da5980`: the forest picks any frame of `trees.aseprite` (kit `RandomStaticFrame`, no tree count in code). `31208bc`: `adr-jt19`, colour feedback is drawn in the art; empty `particles.aseprite`. `ce1a7b9`: the house damage gauge (`Damage_1` to `Damage_3`). The next commit: the `Charged` overlay and the drawn particles.
 
 **The user is shading the sprites by hand for a more 3D look, a little at a time** (`art-tags.md`, "Common rules"). Do not redraw or recolour a sprite. When a file changes, update `art-tags.md` and check its tags against the code (the house tag rename broke the game once).
 
 **Step 5 is done and committed (2026-11-29, `48974b4`), then the particles were made more spectacular after play testing: layered effects at 1:1 pixel size, a light ice dusting for the house hit, and new particle frames drawn by Claude and accepted by the user (`particles.aseprite`, `Blood`, `Ice`, `Heal`).** Kit `DrawNextToParent` (`adr-x65`) committed in `cbe15bd`. Jet: `combat.rs` (attack zone swept over the frame, `adr-jt20`; kills; `Kills`; heal charge and `Charged` overlay), `house.rs` (`HouseDamage`, gauge, `Hurt`/`Heal`, pulse, `HouseDestroyed` sent once, nothing else happens yet: game over is step 6), `effects.rs` and `assets/effects/*.particle.ron` (first values; the user tunes them), `PlayerStats` and `Travel` in `player.rs`. Scripted runs seen: a kill (blood, overlay), a hit (gauge 1), a heal (gauge gone, `Heal`, particles), a charged bump at an undamaged house (charge kept, ran out at 2.0 s), 4 hits (destroyed). Not seen: the pulse and the `Hurt` frames (too fast for a screenshot), the feel. **Next: step 6.** Q9 is answered: the user draws the colour states as tags (`adr-jt19`). Agree the tag names with the user and list them in `art-tags.md` before the code plays them.
 
-**Step 7 is done (2026-11-30, `61c2cd5`). Next: step 8 (extension points).** The Spinners move by a flow field with steering (`adr-jt22`, `swarm.rs`); after step 7 the field and the steering parts moved to the kit as plain Rust (`flow_field.rs`, `steering.rs`, `adr-x66`, `flow-fields.md`; option B; not committed yet); the kit `Mover`, `NavPlugin` and `MovementDebugPlugin` are removed from Jet. Details under step 7.
+**Step 7 is done (2026-11-30, `61c2cd5`). Next: step 8 (extension points).** The Spinners move by a flow field with steering (`adr-jt22`, `swarm.rs`); after step 7 the field and the steering parts moved to the kit as plain Rust (`flow_field.rs`, `steering.rs`, `adr-x66`, `flow-fields.md`; option B; `eddde15`); the kit `Mover`, `NavPlugin` and `MovementDebugPlugin` are removed from Jet. Details under step 7.
 
 **Before step 7 (2026-11-30, `8af24f4`): house max HP and a ten-level gauge** (`adr-jt21`). The gauge is its own file, `house_damage.aseprite` (`Damage_1` to `Damage_10`, the `outline` layer), split out of `house.aseprite`. `HouseDamage` has `damage` and `max_hp` (3 at the start); the house is destroyed at 0 HP, so the 3rd hit now ends the game (was the 4th). The gauge plays the level nearest to damage ÷ max HP × 10. Seen in a scripted run: `Damage_3` after 1 hit, `Damage_7` after 2, game over on the 3rd. The rule stays as it is for now; step 8b revisits the indicator (the user may pick a different one).
 
@@ -39,7 +59,7 @@ Source brief: `~/Dark/pyxel/games/jet/BRIEF-port.md` (outside this repo). Step 0
 | 6 | `f38f372` | `hud.rs` (stopwatch, kills, `hud.aseprite` icons, DSEG fonts), `flow.rs` (pause, game over, restart); kit script keys `enter`, `space` |
 | 6b | `8af24f4` | House max HP, ten-level gauge in `house_damage.aseprite` (`adr-jt21`) |
 | 7 | `61c2cd5` | `swarm_field.rs`, `swarm.rs` (flow field and steering, `adr-jt22`), `perf.rs` (`swarm`, `house_hp`, `JET_PERF`); kit `Mover`, `NavPlugin`, `MovementDebugPlugin` removed from Jet |
-| 7b | this commit | Kit `flow_field.rs` and `steering.rs` (option B, `adr-x66`, `flow-fields.md`), Jet `swarm_field.rs` removed; `swarm.rs` lists what moves with a second game |
+| 7b | `eddde15` | Kit `flow_field.rs` and `steering.rs` (option B, `adr-x66`, `flow-fields.md`), Jet `swarm_field.rs` removed; `swarm.rs` lists what moves with a second game |
 
 What step 5 builds on (all in `games/jet/src/`):
 
@@ -285,7 +305,7 @@ Open points for the user: the first values in the table; whether a Spinner that 
 
 Pencil in the shape of each future feature, with no gameplay yet. Each stub compiles, is documented in the SPEC, and has a roadmap item.
 
-- Enemies: the `EnemyKind` table of step 4.
+- Enemies: the `EnemyKind` table of step 4. The slime (`slime.aseprite`, HP 2, see "Resume here") is the second kind, so enemies need HP: today one hit kills.
 - Pickups: a `PickupKind` enum (for example `ClearScreen`) with the kit `Collectable`, and a pickup director that does not spawn anything yet.
 - Power-ups: `PlayerStats` (speed, attack zone size) as the one place that power-ups change. A `PowerUp` enum with no variants built.
 - Dynamic forest: a `ForestChanged` path. Spawning or removing a tree at run time rebuilds the collision world and the nav grid. Prove it with one script command (remove a tree, a Spinner then walks through the gap).

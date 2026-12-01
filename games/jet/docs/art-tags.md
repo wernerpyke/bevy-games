@@ -14,7 +14,7 @@ Every file in `games/jet/assets/art/` (`adr-jt5`, `adr-jt13`). The `.aseprite` f
 
 ## Palette: `palette.aseprite`
 
-240 × 8, one 8 px swatch per entry, layer `Swatches`. Index 0 is transparent.
+248 × 8, one 8 px swatch per entry, layer `Swatches`. Index 0 is transparent.
 
 | Index | Hex | Used for |
 |---|---|---|
@@ -24,8 +24,8 @@ Every file in `games/jet/assets/art/` (`adr-jt5`, `adr-jt13`). The `.aseprite` f
 | 3 | `#A3A3A3` | Spinner `Die` |
 | 4 | `#D4186C` | Spinner `Kill`; house damage 2 |
 | 5 | `#FF9798` | House damage 1 |
-| 6 | `#7E2072` | House damage 3 |
-| 7 | `#19959C` | Player while a heal is charged |
+| 6 | `#7E2072` | House damage 3; power-up `power_shockwave` |
+| 7 | `#19959C` | Player while a heal is charged; power-up `power_shockwave` |
 | 8 | `#FFEDE4` | Trees: snow highlight |
 | 9 | `#92BED2` | Trees: snow shade |
 | 10 | `#4B3418` | Trees: bark |
@@ -43,11 +43,12 @@ Every file in `games/jet/assets/art/` (`adr-jt5`, `adr-jt13`). The `.aseprite` f
 | 22 | `#F75200` | Added by the user, used in `house` and the body of slime `Move_Damaged` |
 | 23 | `#2F63F8` | Added by the user, used in `house` |
 | 24 | `#FFFFFF` | Added by the user, used in `house` |
-| 25 | `#0E36B3` | Added by the user, used in `shockwave` |
+| 25 | `#0E36B3` | Added by the user, used in `shockwave` and `power_shockwave` |
 | 26 | `#4AEB97` | Slime: body (added 2026-11-30 from the user's `slime`) |
 | 27 | `#00964D` | Slime: dark spots |
 | 28 | `#44FF77` | Slime: light inner area and highlight (`#00FF81` merged into it on 2026-11-30, too close to keep) |
 | 29 | `#FF7D00` | Slime: orange, the inner area of `Move_Damaged` (added by the user 2026-11-30; drawn as `#FF9B00`, changed to `#FF7D00`) |
+| 30 | `#FFF400` | Star pickup: yellow (added 2026-12-01 from the user's `pickup_star`; 4 near-yellow stray pixels merged into it, and 45 near-black ones into `#000000`) |
 
 More colours are added with the particles. Add a colour to this file first, then use it.
 
@@ -64,8 +65,8 @@ More colours are added with the particles. Add a colour to this file first, then
 | `particles.aseprite` | 32 × 32 | 9 | `backdrop` (hidden), `art` | Drawn by Claude on 2026-11-29 at the user's request, in 4 × 4 blocks (`draw_grids.lua`); accepted by the user and made the real file (it replaced the user's one-frame scatter of dots: `Blood`, `Debris`, `Heal`). `Blood` 1–3 (a shaded red drop that shrinks), `Ice` 4–6 (a blue flake with a light centre that shrinks; replaced `Debris` for the house hit), `Heal` 7–9 (a teal sparkle with a white centre that shrinks). One shape per frame: the emitters make the scatter. The user may redraw or replace it. |
 | `hud.aseprite` | 48 × 48 | 2 | `backdrop` (hidden), `art` | `Clock` 1, `Skull` 2: the HUD icons for the survival time and the kill count (step 6). Made empty on 2026-11-29 with `new_sprite.lua` for the user to draw. Drawn by the user on 2026-11-29 (black line art: a clock face and a skull). 48 px fits the 56 px HUD bar with a 4 px margin. |
 | `slime.aseprite` | 64 × 64 | 28 | `backdrop` (hidden), `art` | `Move` 1–10, `Move_Damaged` 11–20, `Die` 21–24, `Kill` 25–28 (all 100 ms, forward). A second enemy kind, 2 × 2 cells, HP 2 (step 8 `EnemyKind`). Drawn by the user on 2026-11-30. The art sits on the bottom row (feet y 63). `Move_Damaged` has the shapes of `Move`, recoloured by the user: body `#F75200` (22), inner area and highlight `#FF7D00` (29), dark spots stay green `#00964D` (27). A stray green (`#37D882`, 19 px) was merged into the body green, and the highlight `#00FF81` into the light inner green. `Die` and `Kill` drawn by the user on 2026-11-30. |
-| `diamond.aseprite` | 32 × 32 | 1 | `backdrop` (hidden), `art` | None yet. A pickup (step 8 `PickupKind`). Made empty on 2026-11-30 with `new_sprite.lua` for the user to draw. |
-| `power_shockwave.aseprite` | 32 × 32 | 1 | `backdrop` (hidden), `art` | None yet. The shockwave power-up (step 8 `PowerUp`; a larger shockwave). Made empty on 2026-11-30 with `new_sprite.lua` for the user to draw. Not the same file as `shockwave.aseprite` (the attack wave). |
+| `pickup_star.aseprite` | 32 × 32 | 4 | `backdrop` (hidden), `art` | `Loop` 1–4 (100 ms, ping-pong): a yellow four-point star (a plus shape) with a black outline that shrinks from the full cell (frame 1, touches the edge) to 12 × 12 px (frame 4). The first pickup (step 8 `PickupKind`). Made empty as `diamond.aseprite` on 2026-11-30; drawn by the user and renamed `pickup_star.aseprite` on 2026-12-01. Uses `#000000` (1) and `#FFF400` (30). |
+| `power_shockwave.aseprite` | 32 × 32 | 4 | `backdrop` (hidden), `art` | `Loop` 1–4 (100 ms, ping-pong): arcs that open upwards and grow from the bottom (feet y 27): frame 1 a small purple arc, frame 2 adds a blue arc, frame 3 a teal arc, and in frame 4 the arcs widen to the full canvas (touches the edge). The shockwave power-up (step 8 `PowerUp`; a larger shockwave). Made empty on 2026-11-30 with `new_sprite.lua`; drawn by the user on 2026-12-01. Uses `#7E2072` (6), `#0E36B3` (25) and `#19959C` (7), all in the palette already. Not the same file as `shockwave.aseprite` (the attack wave). |
 
 Tag use in the game (from `SPEC.md`):
 
@@ -75,6 +76,8 @@ Tag use in the game (from `SPEC.md`):
 - `house_damage`: `Damage_<n>` loops on a second sprite over the house, n the level nearest to damage ÷ max HP × 10, at least 1 while damaged (`adr-jt21`); none at 0.
 - `shockwave`: `Wave` loops one cell ahead of the moving player, rotated.
 - `slime` (planned, step 8): `Move` loops while walking at full HP. The first hit from the player damages it and switches to `Move_Damaged`. The second hit kills it: `Die` plays once. `Kill` plays once when it hits the house (as the Spinner).
+- `pickup_star` (planned, step 8): `Loop` loops (ping-pong) while the pickup lies on the field.
+- `power_shockwave` (planned, step 8): `Loop` loops (ping-pong) while the power-up lies on the field.
 - `hud`: `Clock` and `Skull` are still frames in the HUD bar and on the game over screen, each before its number.
 - `particles`: `Blood` on a kill, `Ice` off the house on damage (a light dusting), `Heal` on the house and the player on a heal. Each event plays layers of effect files in `assets/effects/` (`kill_*`, `house_*`, `heal_*`; motion, size, fade), listed back to front in `effects.rs`. A layer shows its look at the drawn size or 2× (the kit crops each look to a square of its visible pixels: `Blood` 16, `Ice` 12, `Heal` 20 px), so no pixel is lost. Each frame is one shape, and the frames of a tag play over each particle's life; the user tunes the files.
 
