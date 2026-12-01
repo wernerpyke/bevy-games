@@ -22,7 +22,7 @@ When the user has drawn a file:
 2. Agree the tag names with the user, and what each tag does in the game.
 3. Update the file's row in `art-tags.md` and the palette table. Commit only when the user says so.
 
-Questions for step 8 (ask, do not decide): step 8 was planned as stubs with no gameplay, so is the slime (and the pickup and the power-up) playable in step 8 or only a stub; the slime's hit box and collision size (it is 2 × 2 cells, the Spinner 1); its speed; when slimes spawn (level, share of a group); whether a hit slime stops for a moment; how a pickup and a power-up are collected and what exactly they do.
+Step 8 questions answered by the user on 2026-12-01; the design and the open points are under step 8. Ask the open points before coding.
 
 ## History
 
@@ -301,14 +301,104 @@ Each frame, for each live, not `Stunned` Spinner, the wanted direction is the su
 
 Open points for the user: the first values in the table; whether a Spinner that loses its way may switch to the nearest target instead of a random one; a `.ron` file for tuning.
 
-### 8. Extension points (stubs)
+### 8. Slime, star pickup, shockwave power-up, forest stub
 
-Pencil in the shape of each future feature, with no gameplay yet. Each stub compiles, is documented in the SPEC, and has a roadmap item.
+Changed 2026-12-01: step 8 is no longer stubs only. The slime, the star pickup and the shockwave power-up are playable. Only the dynamic forest stays a stub. Each part is documented in the SPEC; values in code `const` tables, tuned by play testing.
 
-- Enemies: the `EnemyKind` table of step 4. The slime (`slime.aseprite`, HP 2, see "Resume here") is the second kind, so enemies need HP: today one hit kills.
-- Pickups: a `PickupKind` enum (for example `ClearScreen`) with the kit `Collectable`, and a pickup director that does not spawn anything yet.
-- Power-ups: `PlayerStats` (speed, attack zone size) as the one place that power-ups change. A `PowerUp` enum with no variants built.
-- Dynamic forest: a `ForestChanged` path. Spawning or removing a tree at run time rebuilds the collision world and the nav grid. Prove it with one script command (remove a tree, a Spinner then walks through the gap).
+#### Answers (the user, 2026-12-01)
+
+| Topic | Answer |
+|---|---|
+| Slime hit box | 2 × 2 cells |
+| Slime collision | Must be solved for larger bodies. There will be several larger enemies, but only a few sizes. The user asks whether the flow field can be made more intelligent (see 8.2) |
+| Slime speed | Half the Spinner's (1.875 cells/s, 60 px/s) |
+| Slime spawning | Spawned like Spinners. The level where slimes first appear and their share of all spawns are tuned by play |
+| Slime first hit | It ricochets away from the hit: it is launched fast in a ricochet direction until it meets a tree or the map edge, then stops and walks to the house again |
+| Two hits in one sweep | No |
+| Slime at the house | 1 damage |
+| Slime kill | 1 kill and 1 heal charge, on the second hit (the kill) |
+| Star pickup | The house launches 10 stars outward in a circle. Each star is a projectile and draws one random frame of `pickup_star.aseprite` (no animation). A star that hits an enemy gives the same hit as the player. A star that hits a tree or the map edge disappears. A later power-up raises the number of stars |
+| Collection | By the attack zone |
+| Pickup spawn | One spawn pool for all pickups and power-ups. A random free cell at least X cells from the house. The frequency is tuned by play |
+| Pickup lifetime | None: a pickup stays until collected |
+| Shockwave power-up | +1 cell of attack width, for 30 s. Power-ups stack |
+| HUD for power-ups | None now |
+| House max HP power-ups | Yes, later (input for 8b) |
+| Dynamic forest | A stub only |
+| Balance doc | `games/jet/docs/balance.md`, as in Long Way |
+
+#### 8.1 Enemy HP and the balance doc
+
+- `EnemyKind` table: add `hp`, the hit box from a size in cells, and the body size class (8.2). Spinner HP 1, slime HP 2.
+- A Jet component `EnemyHp`. A hit (player zone or star) takes 1 HP. At 0: `Dead`, `Die`, a kill, the heal charge (as now). Above 0: the kind's hurt reaction (the slime's ricochet, 8.3).
+- One hit per sweep: a hit enemy cannot be hit again until it has left the attack zone once (proposal, open point 3).
+- Combat's kill check becomes a hit check in one place, used by the player zone and by stars.
+- `games/jet/docs/balance.md`, in the format of Long Way's `balance.md`: rules with IDs, each enforced by a test or "by hand". Rule proposals in the open points.
+
+#### 8.2 Large bodies in the flow field
+
+The field works on whole cells and does not know body size (`flow-fields.md`, "Limits"). Proposal: **one set of fields per body size class**.
+
+- For a body w cells wide, grow the blocked cells by ⌈(w − 1) / 2⌉ cells (kit `blocked_for_body`, done 2026-12-01, `adr-x67`) before the field is built, and read the field at the body centre. Then each free cell of that field is a place where the whole body fits, so the downhill path keeps the slime's body off trees.
+- Cost: one field per target per size class. With 2 classes (1 and 2 cells) that is 8 fields of about 0.2 ms each, built at load and on `CellAreaChanged`.
+- Effect: a slime uses only gaps at least 3 cells wide. A gap of exactly 2 cells is closed to it. A narrower gap needs exact alignment, which the steering cannot hold.
+- The house targets for a 2 × 2 body are half a body further out, so a slime stops with its body next to the house. `hit_house` is unchanged (`adr-jt17`).
+- Separation uses the body radius of each pair, so slimes and Spinners keep apart by their sizes.
+- Collision stays one point at the feet (`adr-jt16`). The grown field keeps the body off walls while walking. The ricochet (8.3) checks the whole body box.
+- The growing of a `CellGrid` is plain Rust. Proposal: put it in the kit next to `FlowField`, and update `flow-fields.md` "Limits" (open point 1).
+
+#### 8.3 The slime
+
+- Art `slime.aseprite`: `Move` while at full HP, `Move_Damaged` after the first hit, `Die` on the kill, `Kill` at the house.
+- Spawned by the same spawner as Spinners. Each spawned enemy is a slime with the level's slime share, from the first slime level (both tuned by play; first values: level 3, 20%). A slime needs a free 2 × 2 place at the edge.
+- Ricochet on a hit that does not kill: the slime is launched at the ricochet speed along the ricochet direction (open point 2). It stops when its body box meets a tree, the house or the map edge. Then it walks to its target again. During the ricochet it does not steer, and it passes through other enemies.
+
+#### 8.4 Pickups and the spawn pool
+
+- `PickupKind { Star, Shockwave }`, a table: art, effect. Not the kit `Collectable` (that collects on a feet touch); collected by the attack zone, in the same check as the enemy hits.
+- One pickup director: on a gap (tuned by play), it picks a kind by weight and a random free cell at least `PICKUP_MIN_CELLS` from the house (first value 6). A free cell is not forest, not house, and no other pickup. Game time, so pause stops it; F1 and restart clear the pickups.
+- The pickup sprite loops `Loop` (ping-pong) while it lies on the field.
+- A script command `pickup:<kind>:<column>:<row>` for scripted runs.
+
+#### 8.5 The star burst
+
+- A `HouseStats { stars: 10 }` resource (a later power-up raises it).
+- On a `Star` pickup: the house launches `stars` kit projectiles, evenly spaced around a circle (a random start angle), from the house centre, `ignoring` the house rect (`projectiles.md` rule 9). Each draws one random still frame of `pickup_star.aseprite` (kit `RandomStaticFrame`).
+- A tree or the map edge removes a star (kit `ProjectileHit`). An enemy it hits takes the same hit as from the player (8.1).
+
+#### 8.6 The shockwave power-up
+
+- `PlayerStats::attack_width_scale` becomes a width in cells: 3 + 1 per active shockwave power-up. The Q5 rule stays: only the width changes, never the depth.
+- Each collected power-up has its own 30 s timer in game time (proposal, open point 6).
+- The shockwave sprite follows the width (open point 5).
+
+#### 8.7 Dynamic forest stub
+
+- The forest is already a kit `CellArea`, and the swarm fields already rebuild on `CellAreaChanged`. The stub adds a script command `tree:<column>:<row>:<on|off>` that sets a forest cell, and the tree sprites follow the change.
+- Check: remove trees in the side forest, then a scripted run shows a Spinner going through the gap.
+- A roadmap item for the real dynamic forest.
+
+#### Open points: answered (the user, 2026-12-01)
+
+1. Large bodies: yes, size-class fields. Put in `game-kit` now only the parts that match what the kit has (the grid growing and anything else on the `FlowField` side), not steering. Update `flow-fields.md` and an ADR.
+2. Ricochet: like a billiard ball, along the line from the hitter's centre (the player, or the star) through the slime's centre. It stops at a tree, the house or the map edge (no bounce). Speed 15 cells/s (first value). A ricocheting slime can be hit once it has left the attack zone (point 3).
+3. One hit per sweep: yes, a hit enemy cannot be hit again until it has left the attack zone once.
+4. Stars: a star stops at the first enemy it hits. Speed: the player's (30 cells/s). A star kill counts in the HUD kills but gives no heal charge.
+5. The wider shockwave sprite: the game stretches it.
+6. Stacking: each power-up has its own 30 s. No cap.
+7. The spawn pool: weights 50/50 to start. No cap. An expiry time for pickups may come later.
+8. Balance rules: accepted, with point 4: a player kill gives a kill and a heal charge; a star kill gives a kill only; a hit that does not kill gives neither.
+
+#### Build order
+
+Each part ends with `lint`, `test` (the changed crates), a scripted run with `--debug`, and is shown to the user before the next.
+
+1. Kit: `CellGrid` growing for body sizes, with tests; `flow-fields.md`, ADR.
+2. Jet: enemy HP, the hit check (player zone, one hit per sweep), `balance.md`.
+3. Jet: size-class fields, the slime (spawn share, targets, ricochet).
+4. Jet: pickups, the spawn pool, the shockwave power-up.
+5. Jet: the star burst.
+6. Jet: the forest stub, the SPEC, the roadmap item.
 
 ### 8b. Revisit the house damage indicator
 

@@ -76,3 +76,11 @@ Enemy strategies, spawners, random numbers, touch and collectables. Index of all
 **Rationale.** The user chose to move the general core now (option B of three: nothing, the pure core, or a full kit feature like `Mover`). The core has no Jet types, its tests are plain, and moving it needs no ECS design. A kit follower would need decisions that only a second game can show: how an entity names its field, and where the blocked grid comes from. Designing that from one user risks the wrong shape.
 
 **How to apply.** A game builds its fields when its blocked cells change and adds up the steering parts with its own weights (`dev-docs/extensions/flow-fields.md`). With a second game, move the parts listed in the module comment of `games/jet/src/swarm.rs` and in the guide's Limits, with their tests (`adr-w7`), and ask first.
+
+## adr-x67. A flow field for a large body is built over blocked cells grown by the body's size (2026-12-01)
+
+**Decision.** The kit `flow_field` has `blocked_for_body(blocked, width)`: every cell within `body_radius(width)` cells of a blocked cell or of the grid border is blocked. A game builds one field per target and body size class over that grid, and reads it at the body's centre. Only this field-side part is in the kit; steering for large bodies stays in the game.
+
+**Rationale.** Jet's slime is 2 × 2 cells, and the user expects more large enemies but only a few sizes. A field over plain cells leads a large body into gaps it does not fit. Growing the blocked cells (the same idea as the grown collision areas of `cell_area`) makes every free cell a place where the whole body fits, at the cost of one extra field per size class. The user chose to put it in the kit now, but only the part that matches what the kit has: the pure `FlowField` side, not steering.
+
+**How to apply.** `dev-docs/extensions/flow-fields.md`, "Large bodies". A body whose centre sits at a cell centre needs whole cells of clearance, so a 2-cell body uses only gaps of 3 cells or more.

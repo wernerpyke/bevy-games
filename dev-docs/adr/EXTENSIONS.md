@@ -96,3 +96,4 @@ The decisions are split by area, all with the prefix `x`. This file holds `adr-x
 | x64 | The game gives the map cell size, map files do not say it | EXTENSIONS-MAPS.md |
 | x65 | A child sprite is drawn next to its parent by a kit component, `DrawNextToParent` | EXTENSIONS-SCREEN.md |
 | x66 | Flow fields and swarm steering parts are in the kit as plain Rust; the follower system stays in the game for now | EXTENSIONS-GAMEPLAY.md |
+| x67 | A flow field for a large body is built over blocked cells grown by the body's size | EXTENSIONS-GAMEPLAY.md |

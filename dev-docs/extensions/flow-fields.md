@@ -6,6 +6,7 @@ A flow field gives every cell of a grid its distance to one target cell, and a d
 
 - `flow_field::FlowField::build(blocked, target, origin, cell_size, tuning)` searches out from the target over a `CellGrid` of blocked cells. Read it with `distance_at(feet)` and `sample(feet)` (world points).
 - `steering` has the parts a game adds up: `turn_towards`, `separation`, `fade`, `Wander`, `StuckWatch`.
+- `flow_field::blocked_for_body(blocked, width)` grows the blocked cells for a body `width` cells wide. A field over it leads the body only where it fits (`adr-x67`).
 - Both are plain Rust with no systems. The game builds its fields when its blocked cells change, adds up the parts with its own weights, and moves its entities through `collision::move_feet`.
 
 ## Status
@@ -16,7 +17,7 @@ A flow field gives every cell of a grid its distance to one target cell, and a d
 | `turn_towards`, `separation`, `fade`, `Wander`, `StuckWatch` | `crates/game-kit/src/steering.rs` | Shared. Jet uses them. |
 | The follower system, the fields resource, the F3 arrow view | `games/jet/src/swarm.rs` | Jet only. Move them with a second game (see Limits). |
 
-Decision: `adr-x66`.
+Decisions: `adr-x66`, `adr-x67` (large bodies).
 
 ## Terms
 
@@ -52,13 +53,19 @@ Decision: `adr-x66`.
 6. `distance_at(at)` reads the cell of `at`. When that has no distance, it reads the cells a 64th of a cell away in the 8 directions and takes the lowest. Feet pushed against a wall or the grid border stand exactly on a cell line, which `floor` puts in the blocked cell or outside.
 7. A build is a full search. Build again when the blocked cells change (for a `CellArea`, on `CellAreaChanged`). A field of 60 × 32 cells builds in about 0.2 ms in a dev build.
 
+### Large bodies
+
+8. `body_radius(width)` is how many cells a body `width` cells wide reaches past the cell of its centre, when the centre is at the middle of that cell: ⌈(width − 1) / 2⌉, at least 0. So 0 for 1 cell, 1 for 2 or 3 cells, 2 for 4 or 5.
+9. `blocked_for_body(blocked, width)` blocks every cell within that radius (8 neighbours, a square) of a blocked cell or of the grid border. Build the field for the body over the result, one field per target and body size class, and read it at the body's centre, not at its feet.
+10. A body centred on a cell needs whole cells of clearance: a body of 2 cells uses only gaps of 3 cells or more. A narrower gap needs exact alignment, which steering cannot hold.
+
 ### Steering
 
-8. `turn_towards(heading, wanted, max_angle)` turns by at most `max_angle` either way and takes a smaller turn whole.
-9. `separation(me, others, radius, fallback)` adds, for each other nearer than `radius`, the unit vector away from it scaled from 1 (same point) to 0 (at the radius). An other on the same point pushes along `fallback`.
-10. `fade(distance, fade_distance)` is 0 at the goal, rising to 1 at `fade_distance`, and 1 beyond.
-11. `Wander::direction(age)` is the unit vector at `base + swing × sin(rate × age + phase)`.
-12. `StuckWatch::update(value, dt)` is true while focused. When `value` has not dropped below its best for `stuck_after` seconds, the focus lasts `focus_for` seconds. Still stuck after that, it focuses again.
+11. `turn_towards(heading, wanted, max_angle)` turns by at most `max_angle` either way and takes a smaller turn whole.
+12. `separation(me, others, radius, fallback)` adds, for each other nearer than `radius`, the unit vector away from it scaled from 1 (same point) to 0 (at the radius). An other on the same point pushes along `fallback`.
+13. `fade(distance, fade_distance)` is 0 at the goal, rising to 1 at `fade_distance`, and 1 beyond.
+14. `Wander::direction(age)` is the unit vector at `base + swing × sin(rate × age + phase)`.
+15. `StuckWatch::update(value, dt)` is true while focused. When `value` has not dropped below its best for `stuck_after` seconds, the focus lasts `focus_for` seconds. Still stuck after that, it focuses again.
 
 ## Usage
 
@@ -84,10 +91,10 @@ Jet's `games/jet/src/swarm.rs` is the full example.
 ## Limits
 
 - Only the pure core is in the kit (`adr-x66`). The follower system is still Jet's. When a second game needs a swarm, move from `games/jet/src/swarm.rs` (its module comment lists the parts): the follower (neighbour buckets, the step through `move_feet`, the edge margin, arrival, `Stunned`, `MoveState`), the weighted sum and the straight approach near the goal, a plugin that keeps fields and rebuilds them, and the F3 arrow view. The kit version needs a way to name an entity's field (for example one field per goal point), and a decision on where the blocked grid comes from (every `CellArea` and `Blocker`, or the `CollisionWorld` as `NavPlugin` does).
-- The field works on whole cells. A gap narrower than a cell is closed; a body wider than a cell can still touch walls the field lets it pass.
+- The field works on whole cells. A gap narrower than a cell is closed. For a body wider than a cell, build its field over `blocked_for_body` (rule 9); a 2-cell body then loses gaps of exactly 2 cells.
 - The field leads to one cell. A goal point inside a cell needs a straight approach at the end (Jet steers straight at it within one cell).
 - Every build searches the whole grid. A very large grid that changes often may need a partial rebuild.
 
 ## Tests
 
-`crates/game-kit/src/flow_field.rs` (distances, corners, pockets, directions, wall lift, blending, feet on a cell line) and `crates/game-kit/src/steering.rs` (turn limit, separation, fade, stuck rule, wander). Jet tests only its weighted sum (`games/jet/src/swarm.rs`).
+`crates/game-kit/src/flow_field.rs` (distances, corners, pockets, directions, wall lift, blending, feet on a cell line, body radius and growing, a large body round a narrow gap) and `crates/game-kit/src/steering.rs` (turn limit, separation, fade, stuck rule, wander). Jet tests only its weighted sum (`games/jet/src/swarm.rs`).

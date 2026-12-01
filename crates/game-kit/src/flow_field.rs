@@ -82,6 +82,30 @@ fn blocks(grid: &CellGrid, cell: IVec2) -> bool {
     !inside || grid.get(cell)
 }
 
+/// The cells a body `width` cells wide cannot have its centre in, as a body clearance for `FlowField::build`: every
+/// cell within `body_radius(width)` cells (8 neighbours, so a square) of a blocked cell or of the grid border. A
+/// field over the result leads a large body only where it fits; read it at the body's centre, not at its feet.
+pub fn blocked_for_body(blocked: &CellGrid, width: f32) -> CellGrid {
+    let radius = body_radius(width);
+    let size = blocked.size();
+    let mut grown = CellGrid::new(size);
+    for y in 0..size.y {
+        for x in 0..size.x {
+            let cell = IVec2::new(x, y);
+            let near = (-radius..=radius)
+                .any(|dy| (-radius..=radius).any(|dx| blocks(blocked, cell + IVec2::new(dx, dy))));
+            grown.set(cell, near);
+        }
+    }
+    grown
+}
+
+/// How many cells a body `width` cells wide reaches past the cell of its centre, when the centre is at the middle
+/// of that cell: 0 for a body of 1 cell or less, 1 for up to 3 cells, 2 for up to 5.
+pub fn body_radius(width: f32) -> i32 {
+    ((width - 1.0) / 2.0).ceil().max(0.0) as i32
+}
+
 impl FlowField {
     /// The field to `target` over `blocked` (filled cells block, and so does everything outside the grid). A
     /// blocked target gives a field with no values.
@@ -432,6 +456,94 @@ mod tests {
         // Next to the target, which has no direction, the others still give one.
         let near = field.sample(at(6.0, 5.5)).unwrap();
         assert!(near.distance(Vec2::NEG_X) < 1e-5, "{near}");
+    }
+
+    #[test]
+    fn a_body_reaches_past_its_cell_by_half_its_width_less_half_a_cell_rounded_up() {
+        for (width, radius) in [
+            (0.5, 0),
+            (1.0, 0),
+            (1.01, 1),
+            (2.0, 1),
+            (3.0, 1),
+            (3.5, 2),
+            (5.0, 2),
+            (5.5, 3),
+        ] {
+            assert_eq!(body_radius(width), radius, "width {width}");
+        }
+    }
+
+    #[test]
+    fn blocked_for_a_body_grows_each_blocked_cell_and_the_border_by_the_body_radius() {
+        let size = IVec2::new(9, 7);
+        let filled = |g: &CellGrid| -> Vec<IVec2> {
+            (0..size.y)
+                .flat_map(|y| (0..size.x).map(move |x| IVec2::new(x, y)))
+                .filter(|c| g.get(*c))
+                .collect()
+        };
+        let blocked = grid(size, |c| c == IVec2::new(4, 3));
+        // A body of one cell: unchanged.
+        assert_eq!(
+            filled(&blocked_for_body(&blocked, 1.0)),
+            vec![IVec2::new(4, 3)]
+        );
+        // Width 2 (radius 1): the 3 x 3 square round (4, 3), and the outer ring of the grid.
+        let grown = blocked_for_body(&blocked, 2.0);
+        for y in 0..size.y {
+            for x in 0..size.x {
+                let cell = IVec2::new(x, y);
+                let near_cell = (x - 4).abs() <= 1 && (y - 3).abs() <= 1;
+                let on_border = x == 0 || y == 0 || x == size.x - 1 || y == size.y - 1;
+                assert_eq!(grown.get(cell), near_cell || on_border, "{cell}");
+            }
+        }
+        // Width 4 (radius 2) on 13 x 9 with (4, 4) blocked: the free cells are x 7 to 10, y 2 to 6.
+        let size = IVec2::new(13, 9);
+        let wide = blocked_for_body(&grid(size, |c| c == IVec2::new(4, 4)), 4.0);
+        for y in 0..size.y {
+            for x in 0..size.x {
+                let free = (7..=10).contains(&x) && (2..=6).contains(&y);
+                assert_eq!(wide.get(IVec2::new(x, y)), !free, "{x}, {y}");
+            }
+        }
+    }
+
+    #[test]
+    fn a_large_body_is_led_round_a_gap_it_does_not_fit_and_through_one_it_does() {
+        // 15 x 12. A wall along y = 6, with a gap of 2 cells (x 3 and 4) and a gap of 3 cells (x 9 to 11). The
+        // target is above the wall, the start below the narrow gap.
+        let make = |narrow: bool| {
+            grid(IVec2::new(15, 12), move |c| {
+                let in_narrow = narrow && (3..=4).contains(&c.x);
+                c.y == 6 && !in_narrow && !(9..=11).contains(&c.x)
+            })
+        };
+        let target = IVec2::new(4, 10);
+        let start = IVec2::new(4, 3);
+        let small = unit_field(&make(true), target, tuning(0.0, 1.0));
+        let large = unit_field(
+            &blocked_for_body(&make(true), 2.0),
+            target,
+            tuning(0.0, 1.0),
+        );
+        // A one-cell body goes straight up through the narrow gap; the large one goes round by the wide gap.
+        assert!(close(small.distance(start), 7.0));
+        assert_eq!(
+            large.distance(IVec2::new(4, 6)),
+            None,
+            "the narrow gap is closed"
+        );
+        assert!(
+            large.distance(IVec2::new(10, 6)).is_some(),
+            "the wide gap keeps one lane"
+        );
+        assert_eq!(large.distance(IVec2::new(9, 6)), None);
+        assert!(large.distance(start).unwrap() > 12.0);
+        // Without the narrow gap, the one-cell body takes the same long way.
+        let small_closed = unit_field(&make(false), target, tuning(0.0, 1.0));
+        assert!(small_closed.distance(start).unwrap() > 12.0);
     }
 
     #[test]

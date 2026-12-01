@@ -9,7 +9,7 @@
 //! | Draw order | `depth` (sort by feet, `SortAtBlocker`, `TieBreakX`, `DrawNextToParent`), `layers` (every z) | `draw-order.md` |
 //! | Collision | `collision` (`Blocker`, `CollisionWorld`, sliding), `outline` (merged edges), `groups` (neighbour groups), `area` (ring, band, push geometry) | `collision.md`, `groups.md`, `area-effects.md` |
 //! | Enemies | `movement` (`Mover`, goals), `strategies` (patrol, pursue, sentry), `nav` (path finding), `touch`, `hitbox`, `spawner`, `rng`, `movement_debug` | `enemy-movement.md`, `nav.md`, `spawners.md` |
-//! | Swarms | `flow_field` (distance and direction to one target cell over a `CellGrid`), `steering` (turn rate, separation, fade, wander, stuck rule) | `flow-fields.md` |
+//! | Swarms | `flow_field` (distance and direction to one target cell over a `CellGrid`, blocked cells grown for a large body), `steering` (turn rate, separation, fade, wander, stuck rule) | `flow-fields.md` |
 //! | Shots and effects | `projectile` (straight and thrown), `fx` (Enoki emitters, follow an owner), `fx_strip` (particle sheets from `.aseprite`) | `projectiles.md`, `particles.md` |
 //! | Pickups | `collectable` | `collectables.md` |
 //! | Maps | `map` (parser), `cell_area` (areas of cells drawn as outlines, can change during play), `map_areas`, `map_links`, `map_edge`, `map_background`, `map_transition` (`MapLifecyclePlugin`, `MapTransitionPlugin`, `MapId`, `MapRoot`, `OnCurrentMap`, `MapHooks`, fades, seamless joins), `reload` (F1) | `map-files.md`, `map-transitions.md`, `cell-areas.md` |
