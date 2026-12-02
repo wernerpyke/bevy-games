@@ -213,7 +213,7 @@ These numbers are settings the designer tunes.
 - No title screen in the port (`adr-jt8`). The game starts playing.
 - HUD bar (56 px, top), at the left: the clock icon and the survival time, then the skull icon and the kill count (`adr-jt9`). Icons: `hud.aseprite` (48 × 48). The time is a stopwatch in game time, `MM:SS.tt` in hundredths (cut, not rounded), fixed width, up to 99:59.99. Fonts: DSEG7 Classic Bold for numbers, DSEG14 Classic Bold for words (OFL, `assets/fonts/`); DSEG draws `!` as a full-width blank, so words are separated with `!`, not a space.
 - Pause: the kit pause, `Escape`. The game is dimmed and shows "PAUSED". Jet systems that change the game (`PlayerSet`, `EnemySet`, `flow::GameplaySet`) run only while playing and not paused; the kit systems stop with game time.
-- Game over: the hit that takes the house's last HP stops play. Game time is frozen, so the field stays as it was behind a snow-coloured screen with "HOUSE DESTROYED", the survival time, the kills and "PRESS ENTER". `Enter` restarts: the map is loaded again as on F1 (house, forest, player, spawner, enemies, difficulty), and the time and kills go back to zero (`adr-jt8`). F1 also resets the time and kills.
+- Game over: the hit that pushes the damage above the house's max HP stops play (`adr-jt25`). Game time is frozen, so the field stays as it was behind a snow-coloured screen with "HOUSE DESTROYED", the survival time, the kills and "PRESS ENTER". `Enter` restarts: the map is loaded again as on F1 (house, forest, player, spawner, enemies, difficulty), and the time and kills go back to zero (`adr-jt8`). F1 also resets the time and kills.
 - Kit debug tools: F1 reload, F2 info box, F3 grid and overlays, scripted runs.
 
 ## 10. Art
@@ -230,14 +230,20 @@ None.
 
 ## 12. Scope
 
-- **Port:** everything above.
+- **Port:** everything above. Done on 2026-12-02.
 - **Step 8 (2026-12-01):** the slime, a second enemy kind (section 6); the star pickup and the shockwave power-up in one spawn pool (section 7); the dynamic forest as a stub (section 5).
 - **Later (`adr-jt12`):** more enemy kinds, pickups and power-ups (`rm105`); a forest that changes over time (`rm104`).
 - **Out of scope:** the web build, audio, a title screen.
 
 ## 13. Open questions
 
-Asked at their plan step (`dev-docs/PLAN-jet-port.md`):
+Still open:
+
+- First values to tune by play: the slime's first level and share (`spawning.rs`); the pickup gap, distance and time on the field (`pickup.rs`); the ricochet speed, distance and spin (`ricochet.rs`). The star burst was seen only in a scripted run, not yet play tested.
+- Not seen on screen yet: the stretched shockwave sprite (a scripted `hold` releases the key before the screenshot), a star hitting a slime, a slime killed in flight.
+- The house without defence falls in about 14 s at the start (scripted run, 2026-12-02). Not a problem yet; check it when the difficulty is tuned.
+
+Asked at their step of the port plan (git history, `dev-docs/PLAN-jet-port.md`):
 
 - Q4: collision point and sliding for the player. Answered: `adr-jt16` (the Pyxel rule), confirmed in play.
 - Q5: the attack zone size, and how a power-up changes it. Answered: 3 × 1 cells, one width scale (`adr-jt20`).

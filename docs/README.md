@@ -6,7 +6,7 @@ A Cargo workspace of pixel art games built with Bevy. Each game lives in `games/
 |---|---|
 | Long Way | `games/long-way/` |
 | R-Town | `games/r-town/` |
-| Jet | `games/jet/` (being ported from Pyxel: the map, the player (arrow keys) and the Spinners; no combat yet) |
+| Jet | `games/jet/` (a fast player defends a house from swarms; ported from Pyxel) |
 
 Single entry point for players and users: quick start, controls, common commands and troubleshooting.
 
@@ -39,6 +39,7 @@ The first build takes several minutes.
 ## Controls
 
 - Long Way: the arrow keys walk, or click with the left mouse button to walk to that place. The player goes around trees and rocks, and a click on a blocked place goes to the nearest place it can reach. A new click changes the goal, and an arrow key stops it. Weapons: click an energy gauge in the HUD bar (or press 1, 2, 3, 4 for red, blue, violet, black) to open its drawer, click a weapon there to load it into that energy's button, then click the button (or press Z, X, C, V) to cast it. Red starts with the fire ring and blue with the tornado. Each cast costs energy, and you start with none: collect the coloured pickups first. A weapon you cannot pay for has a flat button and a greyed icon. The fireball aims itself at the closest enemy.
+- Jet: the arrow keys dash in four directions; the player stops at once when the key is released or at a wall. The moving player kills the enemies its shockwave sweeps over; a still player kills nothing. A kill gives a 2 s heal charge: run into the house to take one damage off it. Sweep over a pickup to collect it. `Escape` pauses. The game ends when a hit pushes the house past full; `Enter` restarts. F1 reloads the map and resets the game, F2 the info box, F3 the grid.
 - R-Town: arrow keys walk. X fires a projectile (R-Town, it flies the way the player faces). F1 reloads the map and resets the game (R-Town), F2 toggles the info box, F3 toggles the grid and the movement debug (they start hidden unless the game runs with `--debug`). Enemies (R-Town) kill the player on a touch: press F1 to start again.
 
 ## Run in a browser (paused)
@@ -61,4 +62,5 @@ It prints a URL (`http://127.0.0.1:1334`). The first load is slow (the debug `.w
 - I can walk through a tree, or cannot walk behind one: an item that touches another item (also at a corner) is part of a solid group. An item with no neighbour can be walked behind. Move or remove the neighbour.
 - The map does not change after an edit (R-Town): press F1 in the game. F1 also puts the player back at the start and removes the enemies and projectiles. If the file has an error, the game logs it and keeps the old map. The web build cannot reload.
 - Cell numbers in the map file and on the F3 grid differ: the file counts rows from its `origin` corner. R-Town uses `top-left`, and its F3 grid counts from the top to match. Long Way uses `bottom-left`.
+- A scripted screenshot is all black, or is not saved, and the log shows no error: this happens when the display is asleep or locked, when the window was touched during the run, and sometimes late in a long run (seen in Jet after 25 s on the game-over screen). Run the script again, with shorter waits, and do not touch the window while it runs.
 - `target/` takes a lot of disk space: run `./dev-scripts/rust.sh size` to see the sizes and `./dev-scripts/rust.sh prune` to delete the incremental cache and stale binaries. A clean build is about 2.2 GB. If `target/` is over 8 GB after a prune, run `cargo clean` and build again (about 10 minutes). Dev builds keep no debug info for dependencies, so a debugger cannot step into Bevy code.

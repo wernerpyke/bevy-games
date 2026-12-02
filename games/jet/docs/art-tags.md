@@ -11,6 +11,11 @@ Every file in `games/jet/assets/art/` (`adr-jt5`, `adr-jt13`). The `.aseprite` f
 - Sprites fill their cells, so most frames touch the canvas edge. That is expected.
 - Player, trail and shockwave art face **up**. The game rotates them for the other directions.
 - **The sprites will get a more 3D look over time.** The user will update the existing sprites by hand, a little at a time, so for a while some sprites will be flat line art and some shaded. Do not redraw, recolour or regenerate a sprite: the user owns these changes. When a file changes, update its row here (layers, tags, colours) and check that its tags still match the code.
+- **When the user has drawn or changed a file:**
+  1. Run `./dev-scripts/aseprite.sh check <file> palette=games/jet/assets/art/palette.aseprite`. For a colour outside the palette, show the list and ask which to add and which to merge (`adr-a8`). Add with `extend_palette.lua`, merge with `remap_colors.lua`. Then make the swatch strip of `palette.aseprite` match, one 8 px swatch per entry (no repo script does this yet).
+  2. Agree the tag names with the user, and what each tag does in the game, before the code plays them.
+  3. Update the file's row here and the palette table. Commit only when the user says so.
+- Layer opacity comes through to the game (`bevy_aseprite_ultra` blends each layer at its opacity; seen with the 70% `damage` layer of `house_damage.aseprite`, 2026-12-01).
 
 ## Palette: `palette.aseprite`
 
