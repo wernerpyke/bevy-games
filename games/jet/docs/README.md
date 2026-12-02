@@ -7,7 +7,7 @@ Documentation for this game only. General rules that other games may reuse are e
 | [SPEC.md](SPEC.md) | The specification: rules, values, what is decided, open questions |
 | [adr.md](adr.md) | Decisions that apply to Jet only (`adr-jt1` and on) |
 | [art-tags.md](art-tags.md) | The palette, the `.aseprite` files, every frame and tag, and where they came from |
-| [balance.md](balance.md) | The balance rules (b1 to b9): hits to kill, kills and the heal charge, speeds, power-ups; each with the test that enforces it |
+| [balance.md](balance.md) | The balance rules (b1 to b10): hits to kill, kills and the heal charge, speeds, power-ups, the difficulty ramp and pace; each with the test that enforces it |
 
 Status: ported from the user's Pyxel game, and improved while porting (finished 2026-12-02; the port plan is in git history, `dev-docs/PLAN-jet-port.md`). Open work: `rm103`, `rm104`, `rm105` in `dev-docs/ROADMAP.md`, and SPEC section 13.
 

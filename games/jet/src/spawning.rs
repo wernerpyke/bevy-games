@@ -1,6 +1,7 @@
 //! Spawning and the difficulty curve (`SPEC.md` section 8, `adr-jt18`). One kit `Spawner` puts groups of enemies on
-//! free cells of the four field edges. Every 10 s of game time the level goes up: the group size and the gap range
-//! change, and a new gap is drawn from the range.
+//! free cells of the four field edges. The first enemy comes after `FIRST_SPAWN_SECONDS`; then every `LEVEL_SECONDS`
+//! of game time the level goes up: the group size and the gap range change, and a new gap is drawn from the range
+//! (`balance.md`, "Difficulty ramp and pace").
 
 use bevy::prelude::*;
 use game_kit::cell_area::CellGrid;
@@ -14,8 +15,21 @@ use crate::enemy::EnemyKind;
 use crate::forest::forest_grid;
 use crate::map::{CurrentMap, SIDE_FOREST_COLUMNS, cell_corner};
 
-/// Seconds of game time between level-ups.
-const LEVEL_SECONDS: f32 = 10.0;
+/// Seconds of game time between level-ups (the user, 2026-12-02: finer levels for a faster start).
+pub const LEVEL_SECONDS: f32 = 5.0;
+/// Seconds from the start to the first enemy. After it, the spawns follow the level's gap.
+const FIRST_SPAWN_SECONDS: f32 = 1.0;
+/// The gap range of each level, in seconds (shortest, longest). Levels past the end use the last row (the user,
+/// 2026-12-02; first values, tuned by play).
+const GAPS: [(f32, f32); 7] = [
+    (2.0, 3.4),
+    (1.8, 3.2),
+    (1.6, 3.2),
+    (1.0, 2.0),
+    (0.8, 1.4),
+    (0.6, 1.0),
+    (0.5, 0.85),
+];
 /// The script command that jumps to a level: `level:<n>`.
 pub const LEVEL_COMMAND: &str = "level";
 /// The script commands that spawn one enemy on a cell: `spinner:<column>:<row>[:<target>]` and the same for `slime`.
@@ -23,8 +37,8 @@ pub const SPINNER_COMMAND: &str = "spinner";
 pub const SLIME_COMMAND: &str = "slime";
 
 /// The first level at which slimes spawn, and their share of the enemies spawned from then on. First values, tuned by
-/// play (the user, 2026-12-01).
-const SLIME_FIRST_LEVEL: u32 = 3;
+/// play (the user, 2026-12-01; from 30 s, the user 2026-12-02).
+const SLIME_FIRST_LEVEL: u32 = 6;
 const SLIME_SHARE: f32 = 0.2;
 
 /// The kind of one spawned enemy at `level`, from a `roll` in 0 to 1.
@@ -36,25 +50,24 @@ pub fn pick_kind(level: u32, roll: f32) -> EnemyKind {
     }
 }
 
-/// The settings of one level. Worked out from the level number in whole hundredths and tenths, so float noise
-/// cannot change the table of `SPEC.md` section 8.
+/// The settings of one level. The group size is worked out in whole hundredths, so float noise cannot change it.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Difficulty {
     /// Enemies per spawn: 1.0 at the start, +0.02 per level, rounded.
     pub group: u32,
-    /// The gap between spawns is drawn from this range, in seconds.
+    /// The gap between spawns is drawn from this range, in seconds (`GAPS`).
     pub shortest_gap: f32,
     pub longest_gap: f32,
 }
 
 impl Difficulty {
     pub fn at(level: u32) -> Self {
-        let level = level.min(100_000) as i64;
-        let group_hundredths = 100 + 2 * level;
+        let group_hundredths = 100 + 2 * level.min(100_000);
+        let (shortest_gap, longest_gap) = GAPS[(level as usize).min(GAPS.len() - 1)];
         Self {
-            group: ((group_hundredths + 50) / 100) as u32,
-            shortest_gap: (20 - 2 * level).max(8) as f32 / 10.0,
-            longest_gap: (40 - 4 * level).max(12) as f32 / 10.0,
+            group: (group_hundredths + 50) / 100,
+            shortest_gap,
+            longest_gap,
         }
     }
 }
@@ -64,6 +77,9 @@ impl Difficulty {
 pub struct Director {
     pub level: u32,
     elapsed: f32,
+    /// False until the first enemy has spawned; then the spawner switches from `FIRST_SPAWN_SECONDS` to the level's
+    /// gap.
+    started: bool,
 }
 
 /// Marks the spawner of the field edges.
@@ -74,8 +90,10 @@ pub struct SpawningPlugin;
 
 impl Plugin for SpawningPlugin {
     fn build(&self, app: &mut App) {
-        app.init_resource::<Director>()
-            .add_systems(Update, ((jump_level, level_up).chain(), spawn_one));
+        app.init_resource::<Director>().add_systems(
+            Update,
+            ((jump_level, start_ramp, level_up).chain(), spawn_one),
+        );
     }
 }
 
@@ -112,12 +130,7 @@ fn draw_gap(difficulty: &Difficulty, rng: &mut GameRng) -> f32 {
 }
 
 /// Spawns the field spawner, from the map's `load` hook, and starts the difficulty again.
-pub fn spawn_spawner(
-    mut commands: Commands,
-    map: Res<CurrentMap>,
-    mut rng: ResMut<GameRng>,
-    mut director: ResMut<Director>,
-) {
+pub fn spawn_spawner(mut commands: Commands, map: Res<CurrentMap>, mut director: ResMut<Director>) {
     let grid = match forest_grid(&map.file, &map.map) {
         Ok(grid) => grid,
         Err(error) => {
@@ -127,17 +140,15 @@ pub fn spawn_spawner(
     };
     let groups = edge_feet(&grid);
     *director = Director::default();
-    let difficulty = Difficulty::at(0);
-    let gap = draw_gap(&difficulty, &mut rng);
     info!(
-        "spawning: places per edge {:?}, first gap {gap:.2} s",
+        "spawning: places per edge {:?}, first enemy after {FIRST_SPAWN_SECONDS} s",
         groups.each_ref().map(Vec::len)
     );
     commands.spawn((
         FieldSpawner,
-        Spawner::new(gap, None, Params::default())
+        Spawner::new(FIRST_SPAWN_SECONDS, None, Params::default())
             .first_after_gap()
-            .with_group(difficulty.group)
+            .with_group(Difficulty::at(0).group)
             .with_places(SpawnPlaces {
                 groups: groups.into(),
             }),
@@ -154,6 +165,26 @@ fn apply_level(level: u32, spawner: &mut Spawner, rng: &mut GameRng) {
         "spawning: level {level}, group {}, gap {gap:.2} s (range {} to {})",
         difficulty.group, difficulty.shortest_gap, difficulty.longest_gap
     );
+}
+
+/// After the first enemy of the field spawner (a request without a script's `kind`), the spawner takes the level's
+/// gap.
+fn start_ramp(
+    mut requests: MessageReader<SpawnRequest>,
+    mut director: ResMut<Director>,
+    mut rng: ResMut<GameRng>,
+    mut spawners: Query<(Entity, &mut Spawner), With<FieldSpawner>>,
+) {
+    let Ok((entity, mut spawner)) = spawners.single_mut() else {
+        return;
+    };
+    let first = requests
+        .read()
+        .any(|r| r.spawner == entity && r.params.get("kind").is_none());
+    if first && !director.started {
+        director.started = true;
+        apply_level(director.level, &mut spawner, &mut rng);
+    }
 }
 
 fn level_up(
@@ -241,6 +272,7 @@ fn jump_level(
         };
         director.level = level;
         director.elapsed = 0.0;
+        director.started = true;
         apply_level(level, &mut spawner, &mut rng);
     }
 }
@@ -250,17 +282,20 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_levels_follow_the_table_of_the_spec() {
-        // Level n is n x 10 s of play.
+    fn the_levels_follow_the_table_of_balance_md() {
+        // Level n is n x 5 s of play.
         for (level, group, shortest, longest) in [
-            (0, 1, 2.0, 4.0),
-            (3, 1, 1.4, 2.8),
-            (6, 1, 0.8, 1.6),
-            (7, 1, 0.8, 1.2),
-            (24, 1, 0.8, 1.2),
-            (25, 2, 0.8, 1.2),
-            (74, 2, 0.8, 1.2),
-            (75, 3, 0.8, 1.2),
+            (0, 1, 2.0, 3.4),
+            (1, 1, 1.8, 3.2),
+            (2, 1, 1.6, 3.2),
+            (3, 1, 1.0, 2.0),
+            (4, 1, 0.8, 1.4),
+            (5, 1, 0.6, 1.0),
+            (6, 1, 0.5, 0.85),
+            (24, 1, 0.5, 0.85),
+            (25, 2, 0.5, 0.85),
+            (74, 2, 0.5, 0.85),
+            (75, 3, 0.5, 0.85),
         ] {
             assert_eq!(
                 Difficulty::at(level),
@@ -297,11 +332,28 @@ mod tests {
 
     #[test]
     fn the_gaps_stop_at_their_floors_and_a_huge_level_does_not_overflow() {
-        assert_eq!(Difficulty::at(5).shortest_gap, 1.0);
-        assert_eq!(Difficulty::at(5).longest_gap, 2.0);
         let late = Difficulty::at(u32::MAX);
-        assert_eq!((late.shortest_gap, late.longest_gap), (0.8, 1.2));
+        assert_eq!((late.shortest_gap, late.longest_gap), (0.5, 0.85));
         assert_eq!(late.group, 2001);
+    }
+
+    #[test]
+    fn b10_the_pace_reaches_two_enemies_at_10_s_and_six_spinners_at_30_s() {
+        // Enemies on screen = Spinner walk (about 4 s) / the middle of the gap range (`balance.md` b10).
+        let on_screen = |seconds: f32| {
+            let d = Difficulty::at((seconds / LEVEL_SECONDS) as u32);
+            4.0 * d.group as f32 / ((d.shortest_gap + d.longest_gap) / 2.0)
+        };
+        assert!((1.5..2.5).contains(&on_screen(10.0)), "{}", on_screen(10.0));
+        assert!((5.5..6.5).contains(&on_screen(30.0)), "{}", on_screen(30.0));
+        assert_eq!(
+            pick_kind((30.0 / LEVEL_SECONDS) as u32 - 1, 0.0),
+            EnemyKind::Spinner
+        );
+        assert_eq!(
+            pick_kind((30.0 / LEVEL_SECONDS) as u32, 0.0),
+            EnemyKind::Slime
+        );
     }
 
     #[test]

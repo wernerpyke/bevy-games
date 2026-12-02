@@ -152,7 +152,7 @@
 
 **Rationale.** The user chose to extend the kit spawner rather than write a Jet spawner (plan question Q7). Whole-number maths gives exactly the table of the SPEC (0.8 to 1.2 s from level 7, group 2 from level 25), which float steps do not.
 
-**How to apply.** The spawner is spawned in the map's `load` hook, so F1 starts it and the difficulty again. The script command `level:<n>` jumps to a level for tests.
+**How to apply.** The spawner is spawned in the map's `load` hook, so F1 starts it and the difficulty again. The script command `level:<n>` jumps to a level for tests. **Changed 2026-12-02** (after a play test; `balance.md` b10): the level goes up every 5 s, and each level has its own gap range in a table (`GAPS`), down to 0.5 – 0.85 s at level 6 (30 s). The first enemy comes after 1 s, and then the spawner takes the level's gap. The group size keeps its whole-number formula.
 
 ## adr-jt19. Colour feedback is drawn in the art, not recoloured in code (2026-11-28)
 

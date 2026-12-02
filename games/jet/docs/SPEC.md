@@ -104,7 +104,7 @@ Two kinds (the `EnemyKind` table in `src/enemy.rs`; rules in `balance.md`):
 
 ### Spawning
 
-- Each spawn puts a group of enemies on the map. Each enemy's kind comes from the level: from level 3, each one is a slime with a chance of 20% (first values, tuned by play; `pick_kind` in `src/spawning.rs`).
+- Each spawn puts a group of enemies on the map. Each enemy's kind comes from the level: from level 6 (30 s), each one is a slime with a chance of 20% (the user, 2026-12-02; balance.md b10; `pick_kind` in `src/spawning.rs`).
 - A Spinner starts on a random free cell of a random field edge: the top row, the bottom row, or the field column next to the left or right forest (equal chance per edge). The kit spawner picks the cell and skips forest cells (`adr-jt18`, `adr-x63`).
 - A slime starts at a random place of its own list, again with an equal chance per edge. The list is rebuilt with the flow fields: each edge cell, moved in by at most 2 cells so the body fits, and kept only if the body can reach the house from there. Edges joined to the house only by gaps too narrow for the slime have no place (on map 1: most of the top edge, and the pockets top left and at the bottom; the user chose to keep the map, 2026-12-01). With no place at all, a Spinner spawns instead and a warning is logged.
 - Each enemy picks one of four target points next to the house at random. For a Spinner, relative to the house's top-left cell (x right, y down): left side (−1, +1), right side (+4, +1), below left (0, +4), below right (+3, +4). The brief has (+4, +4) for below right, which touches the house only at a corner; the port uses the cell under the bottom right cell, so every target touches a wall (`adr-jt17`). The feet go at the bottom middle of the target cell, so the sprite fills the cell. A larger body's targets put its body against the house: beside it, the body's middle on the second house row from the top; below it, the body lined up with the house's left or right wall (`target_feet_for`).
@@ -165,13 +165,13 @@ Each damage and each heal makes the house pulse: scale 1.0 → 1.2 → 1.0 about
 
 ### Pickups and power-ups (step 8, 2026-12-01)
 
-One spawn pool for all of them (`src/pickup.rs`). Every 12 s of game time (first value, tuned by play) a kind is drawn by weight (first values 50/50) and put on a random free field cell: not forest, not the house, not another pickup, and at least 6 cells (first value) from the house footprint. A pickup loops its `Loop` tag (ping-pong). It can be collected for 10 s of game time, then it goes (the user, after a play test, 2026-12-01). Pause stops the timer; F1 and a restart remove the pickups and the power-ups.
+One spawn pool for all of them (`src/pickup.rs`). The first pickup comes at level 4 (20 s of game time, about 4 enemies on screen; b10), then one about every 10.7 s (tuned by play). Each time, a kind is drawn by weight (star 1.25, shockwave 1: stars 25% more often than with the first values of 12 s and 50/50, shockwaves as often; the user, 2026-12-02) and put on a random free field cell: not forest, not the house, not another pickup, and at least 6 cells (first value) from the house footprint. A pickup loops its `Loop` tag (ping-pong). It can be collected for 10 s of game time, then it goes (the user, after a play test, 2026-12-01). Pause stops the timer; F1 and a restart remove the pickups and the power-ups.
 
 The player collects a pickup by sweeping the attack zone over it (the zone of the frame, as for hits).
 
 | Kind | Art | Effect |
 |---|---|---|
-| Star | `pickup_star.aseprite` | The house launches a burst of 10 stars (`HouseStats::stars`; a later power-up raises it) from the middle of its solid rows, evenly round a circle from a random start angle, at the player's speed (30 cells/s). Each star is a kit projectile and shows one random still frame of the art. A star that reaches an enemy gives it the same hit as the player's zone (b3), from the star's point (so a slime ricochets away from it), and is gone; a tree or the map edge removes it. A star kill counts in the HUD but gives no heal charge (b5). Dead enemies are not targets. `src/stars.rs`. |
+| Star | `pickup_star.aseprite` | The house launches a burst of 16 stars (`HouseStats::stars`; 10 until the user's play test of 2026-12-02; a later power-up raises it) from the middle of its solid rows, evenly round a circle from a random start angle, at the player's speed (30 cells/s). Each star is a kit projectile and shows one random still frame of the art. A star that reaches an enemy gives it the same hit as the player's zone (b3), from the star's point (so a slime ricochets away from it), and is gone; a tree or the map edge removes it. A star kill counts in the HUD but gives no heal charge (b5). Dead enemies are not targets. `src/stars.rs`. |
 | Shockwave | `power_shockwave.aseprite` | The attack zone is 1 cell wider for 30 s of game time (b6). Each one has its own 30 s; they stack (3, 4, 5 cells, ...), with no cap. The shockwave sprite is stretched to the width. No HUD shows it. |
 
 Script command: `pickup:<star|shockwave>:<column>:<row>` (rows from the top) puts one on a free field cell, also near the house; a forest or house cell is refused with a warning.
@@ -186,27 +186,23 @@ Script command: `pickup:<star|shockwave>:<column>:<row>` (rows from the top) put
 
 ## 8. Difficulty
 
-No waves or levels on screen. Difficulty rises quietly.
+No waves or levels on screen. Difficulty rises quietly. The pace and its targets are rule b10 of `balance.md`, with the full table and the estimates of enemies on screen.
 
-| Value | Start |
-|---|---|
-| Group size | 1.0 (rounded to a whole number at each spawn) |
-| Shortest spawn gap | 2.0 s |
-| Longest spawn gap | 4.0 s |
+- The first enemy spawns 1 s after the start.
+- Every 5 s of game time the level goes up. Each level has a gap range for the spawn timer (`GAPS` in `src/spawning.rs`). At each level-up, a new gap is chosen at random from the range and the spawn timer restarts. The gap stays until the next level-up.
+- The group size is 1 + 0.02 per level, rounded to a whole number.
+- Slimes start at level 6 (30 s); the first pickup comes at level 4 (20 s).
 
-- A repeating timer spawns a group. The gap is chosen at random between the shortest and longest gap, once, and stays until the next level-up. The first group spawns one gap after the start.
-- Every 10 s of game time (level-up): group size +0.02 (rounded to a whole number); shortest gap −0.2 s down to 0.8 s; longest gap −0.4 s down to 1.2 s; a new gap is chosen and the spawn timer restarts. The values are worked out from the level number in whole hundredths and tenths, so they match the table exactly (`adr-jt18`). The brief says "while above 1.0 s", but the Pyxel game reached 0.8 s through float noise, and the table below is the rule.
+| Time | Level | Group size | Spawn gap |
+|---|---|---|---|
+| 0 s | 0 | 1 | 2.0 – 3.4 s |
+| 10 s | 2 | 1 | 1.6 – 3.2 s |
+| 20 s | 4 | 1 | 0.8 – 1.4 s |
+| 30 s on | 6 | 1 | 0.5 – 0.85 s |
+| 125 s | 25 | 2 | 0.5 – 0.85 s |
+| 375 s | 75 | 3 | 0.5 – 0.85 s |
 
-| Time | Group size | Spawn gap |
-|---|---|---|
-| 0 s | 1 | 2.0 – 4.0 s |
-| 30 s | 1 | 1.4 – 2.8 s |
-| 60 s | 1 | 0.8 – 1.6 s |
-| 70 s on | 1 | 0.8 – 1.2 s |
-| ~250 s | 2 | 0.8 – 1.2 s |
-| ~750 s | 3 | 0.8 – 1.2 s |
-
-These numbers are settings the designer tunes.
+These numbers are settings the designer tunes. The ramp of the Pyxel game (a level every 10 s, a gap formula down to 0.8 – 1.2 s) was replaced after a play test on 2026-12-02: its start was too slow.
 
 ## 9. UI and flow
 
@@ -239,9 +235,9 @@ None.
 
 Still open:
 
-- First values to tune by play: the slime's first level and share (`spawning.rs`); the pickup gap, distance and time on the field (`pickup.rs`); the ricochet speed, distance and spin (`ricochet.rs`). The star burst was seen only in a scripted run, not yet play tested.
-- Not seen on screen yet: the stretched shockwave sprite (a scripted `hold` releases the key before the screenshot), a star hitting a slime, a slime killed in flight.
-- The house without defence falls in about 14 s at the start (scripted run, 2026-12-02). Not a problem yet; check it when the difficulty is tuned.
+- First values to tune by play: the spawn gap of each level and the slime share (`spawning.rs`); the pickup gap after the first, distance and time on the field (`pickup.rs`); the ricochet speed, distance and spin (`ricochet.rs`). The star burst was seen only in a scripted run, not yet play tested.
+- Seen on screen (2026-12-02): the stretched shockwave sprite and a star hitting a slime (in play), and a slime killed in flight (scripted: it stops spinning and plays `Die` where it was hit). The script hits a slime, then teleports the player into its path: `slime:25:21:0;teleport:-272:-176;hold:right:0.15;teleport:200:-176;hold:left:0.09;screenshot:killfly`.
+- The house without defence falls quickly at the start (about 14 s before the faster ramp of 2026-12-02). The user accepts this (2026-12-02).
 
 Asked at their step of the port plan (git history, `dev-docs/PLAN-jet-port.md`):
 

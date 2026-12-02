@@ -20,8 +20,8 @@ use crate::map::HouseCell;
 use crate::pickup::{PickupCollected, PickupKind};
 use crate::player::SPEED;
 
-/// Stars per burst at the start; a later power-up raises it (the user, 2026-12-01).
-const START_STARS: u32 = 10;
+/// Stars per burst at the start; a later power-up raises it (the user, 2026-12-01; 16 for more reliable hits, 2026-12-02).
+const START_STARS: u32 = 16;
 /// The art: each star shows one frame of it.
 const ART: &str = "art/pickup_star.aseprite";
 
@@ -148,7 +148,7 @@ mod tests {
             let expected = Vec2::from_angle(0.5 + TAU / 4.0 * i as f32);
             assert!(direction.distance(expected) < 1e-6, "{i}: {direction}");
         }
-        assert_eq!(burst_directions(START_STARS, 0.0).len(), 10);
+        assert_eq!(burst_directions(START_STARS, 0.0).len(), 16);
         // Any count: 7 stars are a seventh of a turn apart.
         let seven = burst_directions(7, 1.0);
         assert!((seven[0].angle_to(seven[1]) - TAU / 7.0).abs() < 1e-5);

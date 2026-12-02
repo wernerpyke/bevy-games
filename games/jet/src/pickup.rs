@@ -1,5 +1,5 @@
-//! Pickups and power-ups (step 8, the user 2026-12-01). One spawn pool for all of them: every `PICKUP_GAP` seconds of
-//! game time a kind is drawn (each with its weight) and put on a random free field cell at least `PICKUP_MIN_CELLS`
+//! Pickups and power-ups (step 8, the user 2026-12-01). One spawn pool for all of them: the first at the start of level
+//! `FIRST_PICKUP_LEVEL`, then every `PICKUP_GAP` seconds of game time, a kind is drawn (each with its weight) and put on a random free field cell at least `PICKUP_MIN_CELLS`
 //! from the house. A pickup can be collected by the player's attack zone for `PICKUP_SECONDS`, then it goes.
 //!
 //! - `Star`: the house launches a burst of stars (`stars.rs`).
@@ -20,9 +20,15 @@ use crate::combat::swept_zone;
 use crate::forest::Forest;
 use crate::map::{CurrentMap, HouseCell, SIDE_FOREST_COLUMNS, cell_corner};
 use crate::player::{BASE_ATTACK_WIDTH, Player, PlayerSet, PlayerStats, Travel};
+use crate::spawning::LEVEL_SECONDS;
 
-/// Seconds of game time between two pickups (first value, tuned by play).
-const PICKUP_GAP: f32 = 12.0;
+/// Seconds of game time between two pickups, about 10.7 (tuned by play). It was 12 s with 50/50 weights; the user
+/// asked for stars 25% more often (2026-12-02), so the gap shrinks by the star weight's extra 0.125 of the pool and
+/// shockwaves keep their old rate.
+const PICKUP_GAP: f32 = 12.0 / 1.125;
+/// The first pickup comes when this level starts: about 4 enemies on screen, 20 s (the user, 2026-12-02;
+/// `balance.md`, "Difficulty ramp and pace").
+const FIRST_PICKUP_LEVEL: u32 = 4;
 /// A pickup lies at least this many cells from the house footprint (first value, tuned by play).
 const PICKUP_MIN_CELLS: i32 = 6;
 /// Seconds of game time a pickup can be collected before it goes (the user, 2026-12-01).
@@ -52,10 +58,11 @@ impl PickupKind {
         }
     }
 
-    /// The share of the spawn pool (first values 50/50, the user 2026-12-01).
+    /// The share of the spawn pool (first values 50/50, the user 2026-12-01; stars 25% more often, the user
+    /// 2026-12-02, with `PICKUP_GAP`).
     fn weight(self) -> f32 {
         match self {
-            PickupKind::Star => 1.0,
+            PickupKind::Star => 1.25,
             PickupKind::Shockwave => 1.0,
         }
     }
@@ -122,7 +129,7 @@ pub struct PickupDirector {
 impl Default for PickupDirector {
     fn default() -> Self {
         Self {
-            until_next: PICKUP_GAP,
+            until_next: FIRST_PICKUP_LEVEL as f32 * LEVEL_SECONDS,
         }
     }
 }
@@ -394,10 +401,20 @@ mod tests {
     #[test]
     fn the_kinds_share_the_pool_by_weight() {
         assert_eq!(PickupKind::pick(0.0), PickupKind::Star);
-        assert_eq!(PickupKind::pick(0.499), PickupKind::Star);
-        assert_eq!(PickupKind::pick(0.5), PickupKind::Shockwave);
+        assert_eq!(PickupKind::pick(0.555), PickupKind::Star);
+        assert_eq!(PickupKind::pick(0.556), PickupKind::Shockwave);
         assert_eq!(PickupKind::pick(0.999), PickupKind::Shockwave);
         assert_eq!(PickupKind::pick(1.0), PickupKind::Shockwave);
+    }
+
+    #[test]
+    fn stars_come_25_percent_more_often_than_before_and_shockwaves_as_often() {
+        // Before 2026-12-02: one pickup every 12 s, 50/50, so each kind once per 24 s.
+        let total: f32 = PickupKind::ALL.iter().map(|k| k.weight()).sum();
+        let per_second = |kind: PickupKind| kind.weight() / total / PICKUP_GAP;
+        let before = 0.5 / 12.0;
+        assert!((per_second(PickupKind::Star) / before - 1.25).abs() < 1e-4);
+        assert!((per_second(PickupKind::Shockwave) / before - 1.0).abs() < 1e-4);
     }
 
     #[test]
