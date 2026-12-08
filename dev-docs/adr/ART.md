@@ -14,7 +14,7 @@
 
 **Rationale.** One shared helper avoids repeating drawing code per sprite and keeps token cost low.
 
-**How to apply.** Sprites use one fixed palette and one tile size grid. Both were chosen later (`adr-a4`, `adr-a11`).
+**How to apply.** Sprites use one fixed palette per game (`adr-a4`). There is no single size grid: art keeps its drawn size and is scaled by a whole number (`adr-a11`, rule 3 of `games/long-way/docs/art-pipeline.md`).
 
 ## adr-a3. Existing assets are copied one file at a time, on request (2026-10-31)
 
