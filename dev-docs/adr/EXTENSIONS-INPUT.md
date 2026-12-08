@@ -24,7 +24,7 @@ Pointer input and walking to a clicked place. Index of all extension decisions: 
 
 **Rationale.** (1) and (3) are small additions that the ghost and R-Town do not notice. (2): the player stands half a body width from the sides and a body height from the top, but the grid ran to the map edge, where a zero width gap beside a tree block let a path use ground the player cannot reach, and the player stopped under the tree. Shrinking the grid is simpler than teaching the mover about margins on each side. (4) was found in the real game: from a box corner the straight line through the box was judged free and the player walked into the box (this was a roadmap item before stable IDs). The check looks 0.02 units along the segment, so a segment that leaves the corner along the outside, or away from the box, still passes, as `collision::resolve` allows. The click goes to the nearest reachable point because a click on a tree should still move the player, and one flood fill per click costs little. Keeping the map rule in the game follows `adr-x12`: a seam rule is a map rule, not a mover rule.
 
-**How to apply.** `dev-docs/extensions/nav.md` (`NavInset`, `nearest_reachable`) and `dev-docs/extensions/enemy-movement.md` (`feet_offset`). `gk001` covers a better answer for maps that join.
+**How to apply.** `dev-docs/extensions/nav.md` (`NavInset`, `nearest_reachable`) and `dev-docs/extensions/enemy-movement.md` (`feet_offset`).
 
 ## adr-x44. A click on a UI panel over the game region is not a world click: `BlocksWorldClick` (2026-11-11)
 

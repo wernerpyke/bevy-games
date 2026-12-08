@@ -13,7 +13,7 @@ Everything else in the file is notes for people. Trees are map kinds (`green_tre
 
 **Rationale.** The first format put `at=x,y` on each `cells` block, with a separate `name=` and `place` block for reuse. The developer wanted features described once, with comments, and placement in one readable list. A feature used several times is one bullet. It also lets the same file place trees, which need no change to the format, only a new kind in code.
 
-**How to apply.** The parser is `parse` in `map.rs` (plain Rust, unit tested). Add a new object kind in `Kind` and in the module that spawns it (`rocks.rs`, `trees.rs`), and name it in the legend. Do not add per-block options to `cells`. `gk001` considers other formats (YAML, TOML) if maps outgrow markdown, and covers a sturdier loader.
+**How to apply.** The parser is `parse` in `map.rs` (plain Rust, unit tested). Add a new object kind in `Kind` and in the module that spawns it (`rocks.rs`, `trees.rs`), and name it in the legend. Do not add per-block options to `cells`.
 
 ## adr-x13. Map object kinds are strings in the kit (2026-11-02)
 

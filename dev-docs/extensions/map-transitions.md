@@ -171,5 +171,5 @@ Nothing is decided. A map is rebuilt from its file on every load, so it comes ba
 
 ### Other
 
-- The research on other engines was deleted after the decision. It is in git history as `dev-docs/RESEARCH-map-transitions.md`. The question of a Bevy asset loader for the maps is `gk001`.
+- The research on other engines was deleted after the decision. It is in git history as `dev-docs/RESEARCH-map-transitions.md`. The question of a Bevy asset loader for the maps was closed on 2026-12-08: maps are read from disk, and F1 reloads them.
 - Seamless layout: a map can be reached by one seamless link only if the maps fit together without overlapping. A map that would overlap an active map is refused.

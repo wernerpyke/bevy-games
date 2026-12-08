@@ -63,7 +63,7 @@ Walk speed is 80 art pixels per second (5 cells per second). Houses and trees bl
 
 **Decision.** A native run reads the map file from disk, not from `include_str!`. `./dev-scripts/rust.sh run r-town [map]` takes a path or a name in `assets/maps/` and passes it in `R_TOWN_MAP`. With no argument the game reads `assets/maps/test.txt` through `CARGO_MANIFEST_DIR`. F1 reads the file again and rebuilds the ground, trees, collision, camera limits and grid row numbers. Amended by `adr-rt13`: F1 also resets the player, the projectiles and the enemies. A file with an error is logged and the current map stays. The web build and a binary with no environment use the bundled copy, so F1 has no new content there.
 
-**Rationale.** Edit the map in a text editor and see it at once, without a rebuild. This is the native half of `gk001`. 
+**Rationale.** Edit the map in a text editor and see it at once, without a rebuild. 
 
 **How to apply.** The kit's `MapLifecyclePlugin` runs the map (`adr-x59`). Everything the `load_hook` in `src/map.rs` spawns is adopted into the map root with its `MapId`, so a reload removes it (`adr-x58`). A new map system is run from `load_hook`.
 

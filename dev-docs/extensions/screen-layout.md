@@ -71,12 +71,12 @@ Decisions: `adr-x34`, `adr-x35`, `adr-x45`, and `adr-lw24` and `adr-lw34` for Lo
 1. Add `PixelCameraPlugin`, then `ScreenPlugin { mode }`, then `AppFlowPlugin::new(start)`.
 2. Set the window size so that the game region has the shape you want. At scale factor 2 the window must fit the monitor (macOS shrinks a taller window, and the game region then shows more than the view). Long Way: 576 by 756.
 3. Spawn the HUD content under `Hud`. Spawn each screen with `state_root` in `OnEnter`.
-4. Convert a mouse position with the game camera and its viewport (`Camera::viewport_to_world_2d`). Nothing does this yet.
+4. Convert a mouse position with the game camera and its viewport (`Camera::viewport_to_world_2d`), as `pointer.rs` does.
 
 ## Limits
 
-- The overlay mode is computed but not used by a game.
-- There is no title, game over or pause content in any game. Long Way starts in `Playing` and has no pause key.
+- The overlay mode is computed and tested but not used by a game, and has no roadmap item. Its transparent root and picking are not tried.
+- No game has a title screen. Jet has game over and pause content (`games/jet/src/flow.rs`). Long Way starts in `Playing` and has no pause key (`lw005`).
 - A free window shape, monitor fitting and fullscreen are not handled: `ws001`.
 - The pause dialog is in the game region, not over the whole window.
 - Kit systems are not gated by state. In `Title` or `GameOver` a game must not spawn the player, or the kit systems that need it are skipped.

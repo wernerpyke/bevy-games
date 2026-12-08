@@ -62,7 +62,7 @@ Refinement (2026-11-02): `parse` takes the list of kind names the game knows and
 
 **Rationale.** The grid reuses the exact outlines, thin tree bands included, so there is no second description of the obstacles and paths follow the rule the walker follows. It is easy to test without a running world. A navigation mesh crate (`bevy_northstar` and others in `adr-e4`) is heavier and tied to a Bevy version. The cost is memory and a build time of about 9 ms for a 60x60 map, once per map load.
 
-**How to apply.** See `dev-docs/extensions/nav.md`. It is the first part of `gk001`.
+**How to apply.** See `dev-docs/extensions/nav.md`.
 
 ## adr-x27. Hit boxes, and projectiles hit at their flight height (2026-11-04)
 

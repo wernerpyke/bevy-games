@@ -110,8 +110,8 @@ A game may give an item a thin blocked area when it stands alone and a full foot
 
 ## Limits
 
-- The outline is built once per call to `add_blocked`, `add_temporary` or `remove_temporary`, over all areas. Doors or destroyed objects need a rebuild of one cluster (`gk001`).
-- `outline::build` makes one grid over all rectangles, so large maps need chunking (`gk001`).
+- The outline is built once per call to `add_blocked`, `add_temporary` or `remove_temporary`, over all areas. Doors or destroyed objects need a rebuild of one cluster.
+- `outline::build` makes one grid over all rectangles, so large maps need chunking.
 - Every moving entity tests every edge. A spatial hash is the later fix.
 - A character placed inside a shape (for example by teleport) can walk freely inside it.
 - A game that clamps the character to the view after collision can move the feet into a shape.
