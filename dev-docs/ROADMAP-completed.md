@@ -93,3 +93,11 @@ Done 2026-11-11 (found in the roadmap review of 2026-11-14), with the seamless m
 ### Evaluate avian2d (closed without a spike)
 
 Closed 2026-11-14 by the user's decision (`adr-e10`). The item was to spike `avian2d` (and `bevy_rapier2d`) against the custom collision. The custom collision has since grown a nav grid, groups, temporary blocked areas and sliding, all tested without a running world, and its rules are game rules rather than physics, so a physics crate is not wanted.
+
+### Long Way: art pipeline (closed without being done)
+
+Closed 2026-12-08, Long Way, in the review of the Long Way roadmap. The done parts are recorded in the ADRs (`adr-a4` to `adr-a11`, `adr-lw15`, `adr-lw28`). The sprite size rule was already answered: art is drawn at 1x or at a whole-number scale, and the scale is set in the game (`adr-a11`). The open player art questions (idle per direction, attack sheets, sprite size) are listed once, in `games/long-way/docs/player.md`, "Open". Playing `Die` moved to the death flow (`lw005`). The shared Aseprite helper became `ws002`.
+
+### Long Way: collision feel by play (closed without being done)
+
+Closed 2026-12-08, Long Way, in the review of the Long Way roadmap. The item was a list of "check by playing" ideas (thinner tree footprints, gap size, the top inset under a neighbour, the lone rock band, a larger marker blocked area) with no reported problem. The user decided to drop the marker questions. The one known issue, a shrub next to a tree canopy, moved to `games/long-way/docs/collision.md`, "Known issues". The kit side of groups is still `gk003`.

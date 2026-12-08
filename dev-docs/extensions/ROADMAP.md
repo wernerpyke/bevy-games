@@ -27,7 +27,7 @@ Open:
 
 ### gk003. Collision groups (priority 3)
 
-Goal: blocked areas match what the player sees, and the developer can tell why. Checking the rules by playing Long Way, and the Long Way markers, are `lw002`.
+Goal: blocked areas match what the player sees, and the developer can tell why. Long Way's known issue with groups (a shrub next to a tree canopy) is in `games/long-way/docs/collision.md`, "Known issues".
 
 Every kind has a rectangular footprint (`Kind::footprint`), and objects are grouped when footprints overlap or touch, also at a corner (`adr-lw14`, `adr-lw23`). A member of a group blocks its anchor cell (a tree: its trunk cell, `adr-lw18`) and a lone object blocks a thin band (`adr-x20`, `adr-rt9`). Weak points: the canopy counts as much as the trunk, and the rule is invisible. Steps, in the suggested order:
 1. Show groups in the debug tools: draw each footprint, colour it by group, print the group size, and let a scripted run print the groups of a map.

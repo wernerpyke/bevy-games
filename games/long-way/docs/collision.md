@@ -79,6 +79,7 @@ Example: pushing up into the bottom face of the test cluster from world x 463, t
 - The 192 clearance should be written in cells if the cell size changes.
 - Not checked in the real game: a slide past a corner of the lower left rock patches, a tree touching a rock, and a flicker check of overlapping rocks over several frames.
 - The player placed inside a shape (teleport) can walk freely inside it.
+- A shrub diagonal to the empty canopy cell of a medium green tree (`1.txt`, col 6 row 1) becomes a full-cell block, as the group rule says (`adr-lw23`). A solid shape per kind (`gk003`) would fix it.
 
 ## Tests
 

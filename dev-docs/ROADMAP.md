@@ -38,7 +38,7 @@ Open:
 
 ### ws002. Shared Aseprite script helper (priority 2)
 
-Write the shared helper `dev-scripts/aseprite/lib.lua` from `games/long-way/docs/art-pipeline.md` rule 1, or drop the rule: the scripts in `dev-scripts/aseprite/` are standalone and work (`dev-docs/extensions/dev-scripts.md`). Split from `lw001`.
+Write the shared helper `dev-scripts/aseprite/lib.lua` from `games/long-way/docs/art-pipeline.md` rule 1, or drop the rule: the scripts in `dev-scripts/aseprite/` are standalone and work (`dev-docs/extensions/dev-scripts.md`).
 
 ### ws003. Further disk savings for `target/` (priority 3)
 

@@ -14,7 +14,7 @@
 
 **Rationale.** One shared helper avoids repeating drawing code per sprite and keeps token cost low.
 
-**How to apply.** Sprites use one fixed palette and one tile size grid. Both are still to be chosen (see `lw001`).
+**How to apply.** Sprites use one fixed palette and one tile size grid. Both were chosen later (`adr-a4`, `adr-a11`).
 
 ## adr-a3. Existing assets are copied one file at a time, on request (2026-10-31)
 
