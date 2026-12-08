@@ -4,7 +4,7 @@ Next free ID: `lw006`.
 
 Open items for Long Way. The rules for all roadmaps are in `dev-docs/ROADMAP.md`. Done items are in `dev-docs/ROADMAP-completed.md`. Ask the user for the design of each item before building it. Open player art questions are in `player.md`, "Open".
 
-Kit items that Long Way waits for or uses: `gk001` (map editor), `gk003` (collision groups), `gk004` (one input layer). Workspace item: `ws001` (web build and screen size).
+Kit items that Long Way waits for or uses: `gk001` (map editor), `gk003` (collision groups), `gk004` (one input layer). Workspace item: `ws001` (web build).
 
 ### lw003. Keyboard-only play (priority 1)
 

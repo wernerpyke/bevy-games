@@ -96,7 +96,7 @@ Closed 2026-11-14 by the user's decision (`adr-e10`). The item was to spike `avi
 
 ### Long Way: art pipeline (closed without being done)
 
-Closed 2026-12-08, Long Way, in the review of the Long Way roadmap. The done parts are recorded in the ADRs (`adr-a4` to `adr-a11`, `adr-lw15`, `adr-lw28`). The sprite size rule was already answered: art is drawn at 1x or at a whole-number scale, and the scale is set in the game (`adr-a11`). The open player art questions (idle per direction, attack sheets, sprite size) are listed once, in `games/long-way/docs/player.md`, "Open". Playing `Die` moved to the death flow (`lw005`). The shared Aseprite helper became `ws002`.
+Closed 2026-12-08, Long Way, in the review of the Long Way roadmap. The done parts are recorded in the ADRs (`adr-a4` to `adr-a11`, `adr-lw15`, `adr-lw28`). The sprite size rule was already answered: art is drawn at 1x or at a whole-number scale, and the scale is set in the game (`adr-a11`). The open player art questions (idle per direction, attack sheets, sprite size) are listed once, in `games/long-way/docs/player.md`, "Open". Playing `Die` moved to the death flow (`lw005`). The shared Aseprite helper became a workspace item, closed the same day (see below).
 
 ### Long Way: collision feel by play (closed without being done)
 
@@ -109,3 +109,19 @@ Closed 2026-12-08, kit, in the review of the kit roadmap. The kit flow (`AppFlow
 ### Kit: map loading and map data (closed without being done)
 
 Closed 2026-12-08, kit, in the review of the kit roadmap. These were parts 1 and 2 of the map format item (`gk001`, which is now only the visual editor). Part 1 (loading) was mostly done: maps are read from disk and F1 reloads them (`adr-e11`), parse errors have line numbers (`MapError`), and dynamic obstacles have temporary blocked areas (`adr-x48`) and cell areas (`adr-x62`). Part 2 (several layers, objects with settings, triggers, a companion YAML or TOML file) was a list of format options that no map needed. A new item is added when a map needs one of them. The F1 despawn warning from that item is now `gk008`.
+
+### Workspace: screen size and shape (closed without being done)
+
+Closed 2026-12-08, workspace, in the review of the workspace roadmap (the user's decision). It was the second half of the web build item (`ws001`). No problem has been reported since the Long Way window was made to fit the monitor. Not handled: a free window shape, monitor fitting, fullscreen, and Long Way's view scale of 1.125, which is not a whole number. `dev-docs/extensions/screen-layout.md`, "Limits", records them.
+
+### Workspace: shared Aseprite script helper (closed without being done)
+
+Closed 2026-12-08, workspace, in the review of the workspace roadmap. The user removed rule 1 of `games/long-way/docs/art-pipeline.md` (write `lib.lua` first): the 22 scripts in `dev-scripts/aseprite/` are standalone and work. `adr-a2` in `dev-docs/adr/ART.md` is amended to match.
+
+### Workspace: further disk savings for `target/` (closed without being done)
+
+Closed 2026-12-08, workspace, in the review of the workspace roadmap. The item only applied if `target/` went over 8 GB even with the routine; it was 6.9 GB. The options and the learnings moved to `adr-e8` in `dev-docs/adr/ENGINE.md`, "Options".
+
+### R-Town: player HP (closed as a duplicate)
+
+Closed 2026-12-08, R-Town, in the review of the R-Town roadmap. `games/r-town/docs/SPEC.md` section 7 already lists hit points, damage, a death screen and restart flow as "not yet decided". The R-Town roadmap now points to the spec for its deferred design topics.

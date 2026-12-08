@@ -54,7 +54,7 @@ Tools:
 
 Rules:
 - The art never sets game mechanics. Feet, hitbox and collision come from constants in code (Long Way: `PLAYER_FEET_OFFSET`, `PLAYER_HALF_WIDTH`, `PLAYER_BODY_HEIGHT` in `collision.rs`), not from the pixels. Moving or bobbing a sprite inside a frame is a visual change only. The `check` script reports bounds and a feet row from the pixels, so read those as a visual check, not a game value.
-1. Write one shared helper first (`dev-scripts/aseprite/lib.lua`): new sprite, load palette, draw tile, outline, shade, tag frames, save. Sprite scripts call the helper. Do not repeat drawing code per sprite.
+1. Removed 2026-12-08 (the user): there is no shared helper. Each script in `dev-scripts/aseprite/` is standalone. The number is kept so that the other rule numbers do not change.
 2. Use one fixed palette per game. Long Way: `games/long-way/assets/art/palette.aseprite` (56 colours, index 0 is transparent black `#000000a0`). Scripts must not use colours outside it.
 3. Use one tile and sprite size grid (open question: size not chosen, for example 16x16 or 32x32). All sprites are multiples of it.
 4. Check each sprite visually: export a PNG scaled up with `--scale`, view it, fix, repeat. Stop after 3 rounds and ask the user if it still looks wrong.

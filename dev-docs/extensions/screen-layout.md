@@ -77,7 +77,7 @@ Decisions: `adr-x34`, `adr-x35`, `adr-x45`, and `adr-lw24` and `adr-lw34` for Lo
 
 - The overlay mode is computed and tested but not used by a game, and has no roadmap item. Its transparent root and picking are not tried.
 - No game has a title screen. Jet has game over and pause content (`games/jet/src/flow.rs`). Long Way starts in `Playing` and has no pause key (`lw005`).
-- A free window shape, monitor fitting and fullscreen are not handled: `ws001`.
+- A free window shape, monitor fitting and fullscreen are not handled, and have no roadmap item. Long Way's view scale is 1.125 (`camera.rs`), not a whole number.
 - The pause dialog is in the game region, not over the whole window.
 - Kit systems are not gated by state. In `Title` or `GameOver` a game must not spawn the player, or the kit systems that need it are skipped.
 - Not tried: rendering the game into a UI node with `ViewportNode` (one UI tree for every mode). It is not checked on wasm.

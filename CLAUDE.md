@@ -135,7 +135,7 @@ Use the wrapper so one allowlist rule `Bash(./dev-scripts/rust.sh:*)` covers all
 
 ## Disk use
 
-`target/` must stay under **8 GB** (`dev-docs/adr/ENGINE.md` adr-e8: sizes, why there is no debug info, and `ws003` for more savings). Run this routine at the start of a session that builds Rust, after any change to `Cargo.toml`, and after work with many test rebuilds (such as mutation checks).
+`target/` must stay under **8 GB** (`dev-docs/adr/ENGINE.md` adr-e8: sizes, why there is no debug info, and more savings if the routine is not enough). Run this routine at the start of a session that builds Rust, after any change to `Cargo.toml`, and after work with many test rebuilds (such as mutation checks).
 
 1. Run `./dev-scripts/rust.sh size`.
 2. Over 8 GB: tell the user, then run `./dev-scripts/rust.sh prune`. Never while a build runs. It deletes the incremental cache, binaries of removed games, and debug-info objects (`.o`) in `target/*/deps` older than 15 minutes. On macOS every dev build leaves its `.o` files there and a rebuild never removes the old ones: on 2026-11-11 a day of test rebuilds left 24,000 of them (3.7 GB).

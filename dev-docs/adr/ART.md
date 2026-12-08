@@ -10,7 +10,7 @@
 
 ## adr-a2. Lua scripts through the Aseprite CLI (2026-10-30)
 
-**Decision.** Drive Aseprite with `aseprite --batch --script`. Scripts live in `dev-scripts/aseprite/` and share one helper, `lib.lua`.
+**Decision.** Drive Aseprite with `aseprite --batch --script`. Scripts live in `dev-scripts/aseprite/`. Amended 2026-12-08 (the user): the scripts are standalone, with no shared helper.
 
 **Rationale.** One shared helper avoids repeating drawing code per sprite and keeps token cost low.
 
