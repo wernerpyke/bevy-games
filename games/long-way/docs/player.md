@@ -51,16 +51,16 @@ The player starts at the centre of the `player_start` cell (`@`) of the first ma
 - No invincibility frames: every hit counts, also two in the same frame (b15, `adr-lw42`). A later invincibility time belongs to the player, as one rule for all damage.
 - A loss sends `PlayerHurt`. The player plays `Hurt` once and can walk at once. The walk animation waits until `Hurt` ends. A hit does not stop a walk to a click.
 - The HUD shows one icon per point of `max` (`hud.rs`).
-- At 0 HP the player stays alive and damage stops. The death flow, `Die` and restart wait for `rm12`.
+- At 0 HP the player stays alive and damage stops. The death flow, `Die` and restart wait for `lw005`.
 - What hurts the player: `enemies.md`.
 
 ## Open
 
-- **Death:** play `Die` and restart (`rm12`). The lying `Die` frames have not been checked in the game yet.
-- **Idle per direction:** only the side view has `Idle`. Name the tags (for example `IdleUp`, `IdleDown`) or keep one `Idle` (`rm1`).
+- **Death:** play `Die` and restart (`lw005`). The lying `Die` frames have not been checked in the game yet.
+- **Idle per direction:** only the side view has `Idle`. Name the tags (for example `IdleUp`, `IdleDown`) or keep one `Idle` (`lw001`).
 - **Walk frames:** `Up` and `Down` have 6 frames, `Run` has 8. Keep or match.
 - **Flip rule** when walking up or down, if the up and down art is not symmetric.
 - **Weapon layer:** show it or not, and where the blade sits in the up and down views.
 - **Speeds:** whether `WALK_ANIMATION_SPEED` and `WALK_SPEED` need a retune for the 128x128 sprite.
-- **Sprite size:** whether 128x128 stays right next to the rest of the art (`rm1`).
-- **Attacks:** the pack has melee, charge, special and dash sheets (`art-pipeline.md`). The weapons are spells cast from the HUD, so ask the user whether the Hunter needs melee or cast animations (`rm1`).
+- **Sprite size:** whether 128x128 stays right next to the rest of the art (`lw001`).
+- **Attacks:** the pack has melee, charge, special and dash sheets (`art-pipeline.md`). The weapons are spells cast from the HUD, so ask the user whether the Hunter needs melee or cast animations (`lw001`).

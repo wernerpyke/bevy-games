@@ -7,6 +7,7 @@ Documentation for this game only. General rules that other games may reuse are e
 | [SPEC.md](SPEC.md) | The specification: what R-Town is, what is decided, what is deferred, open questions |
 | [adr.md](adr.md) | Decisions that apply to R-Town only (`adr-rt1` and on) |
 | [art-tags.md](art-tags.md) | The `.aseprite` files, every frame and tag, the map kinds and their collision bases |
+| [ROADMAP.md](ROADMAP.md) | Open work for R-Town (`rt` items) |
 
 Related:
 - How the game was started: `dev-docs/WORKFLOW.md`

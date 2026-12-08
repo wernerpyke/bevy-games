@@ -47,7 +47,7 @@ const KIND_NAMES: &[&str] = &[
     "water_se",
 ];
 
-/// Placeholder ground colour, `#548058`, until tiled backgrounds exist (`rm5`).
+/// Placeholder ground colour, `#548058`, until tiled backgrounds exist (`rt001`).
 const GROUND_COLOR: Color = Color::srgb_u8(0x54, 0x80, 0x58);
 
 /// The id of R-Town's one map in the kit's registry.

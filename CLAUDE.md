@@ -44,7 +44,15 @@ User context: knows common game engine architecture and mechanics, so do not exp
 
 ### Roadmap
 
-`dev-docs/ROADMAP.md` lists open items. Each has a stable ID `rm<n>` (never reused or renumbered, `adr-w8`) and a separate priority number in its heading; the list is sorted by priority. Refer to an item by its ID. Each item has an H3 heading with paragraphs on goal, considerations and known issues or learnings. When an item is done, move it to `dev-docs/ROADMAP-completed.md` (no ID) and update the documents that cite its ID.
+Open items are split by area, and each roadmap has its own ID prefix (`adr-w9`):
+
+| Roadmap | Prefix |
+|---|---|
+| `dev-docs/ROADMAP.md` (workspace: web build, disk use, dev scripts; also the rules for all roadmaps) | `ws` |
+| `dev-docs/extensions/ROADMAP.md` (game-kit) | `gk` |
+| `games/long-way/docs/ROADMAP.md`, `games/r-town/docs/ROADMAP.md`, `games/jet/docs/ROADMAP.md` | `lw`, `rt`, `jet` |
+
+An ID is the prefix and a three-digit number, for example `gk004`, never reused or renumbered (`adr-w8`). Each roadmap has a "Next free ID" line under its title and is sorted by the priority number in each heading. Put an item in the roadmap of the code it changes, and split an item that has work in two areas. Refer to an item by its ID. Each item has an H3 heading with paragraphs on goal, considerations and known issues or learnings. When an item is done, move it to `dev-docs/ROADMAP-completed.md` (no ID, name its area) and update the documents that cite its ID.
 
 ## Games and workspace rules
 
@@ -79,7 +87,7 @@ Rules (`dev-docs/adr/WORKSPACE.md` adr-w4 to adr-w6):
 5. Bevy reference order: (a) `bevy-src/` (git-ignored shallow clone of tag `v0.20.1`; update it when the version changes), especially `examples/` and `_release-content/migration-guides/`; (b) the LSP on dependency source; (c) docs.rs for the pinned version. Search for the exact API. Do not read whole files.
 6. Read `dev-docs/bevy/notes.md` (verified patterns) before searching again, and record new verified patterns there. Keep it short. When the project uses a new Bevy concept for the first time, add its section to `dev-docs/bevy/concepts.md` (plain language, project code as the example). Put our own reusable, non-standard designs (such as `allow_sliding`) in `dev-docs/extensions/`, and link their ADR.
 7. Run `./dev-scripts/rust.sh lint` before reporting work as done, and `test` for each crate you changed that has tests (`game-kit` has them; a game may have none).
-8. The web build is paused (adr-e11). Do not run `./dev-scripts/rust.sh web` as a gate. When the web comes back (`rm10`), it is again run after adding dependencies.
+8. The web build is paused (adr-e11). Do not run `./dev-scripts/rust.sh web` as a gate. When the web comes back (`ws001`), it is again run after adding dependencies.
 9. When behaviour does not work in the real game, reproduce it with `./dev-scripts/rust.sh script` first, write a failing test for the cause, fix it, then rerun the script. Do not report a fix as working from unit tests alone. Say which parts you did not see on screen.
 10. Match the style of surrounding code. Keep comments sparse.
 
@@ -122,12 +130,12 @@ Use the wrapper so one allowlist rule `Bash(./dev-scripts/rust.sh:*)` covers all
 - Lint (formats all crates with `cargo fmt` and lists the changed files, then clippy with `-D warnings`): `./dev-scripts/rust.sh lint`
 - Web compile check: `./dev-scripts/rust.sh web` (paused, adr-e11; kept to bring the web back)
 - Fast dev builds: `./dev-scripts/rust.sh run long-way --features bevy/dynamic_linking` (native only, never for release or web)
-- Web release build: paused with the web build (adr-e11, `rm10`).
+- Web release build: paused with the web build (adr-e11, `ws001`).
 - Disk use: `./dev-scripts/rust.sh size` (sizes of `target/`) and `./dev-scripts/rust.sh prune` (see "Disk use")
 
 ## Disk use
 
-`target/` must stay under **8 GB** (`dev-docs/adr/ENGINE.md` adr-e8: sizes, why there is no debug info, and `rm90` for more savings). Run this routine at the start of a session that builds Rust, after any change to `Cargo.toml`, and after work with many test rebuilds (such as mutation checks).
+`target/` must stay under **8 GB** (`dev-docs/adr/ENGINE.md` adr-e8: sizes, why there is no debug info, and `ws003` for more savings). Run this routine at the start of a session that builds Rust, after any change to `Cargo.toml`, and after work with many test rebuilds (such as mutation checks).
 
 1. Run `./dev-scripts/rust.sh size`.
 2. Over 8 GB: tell the user, then run `./dev-scripts/rust.sh prune`. Never while a build runs. It deletes the incremental cache, binaries of removed games, and debug-info objects (`.o`) in `target/*/deps` older than 15 minutes. On macOS every dev build leaves its `.o` files there and a rebuild never removes the old ones: on 2026-11-11 a day of test rebuilds left 24,000 of them (3.7 GB).

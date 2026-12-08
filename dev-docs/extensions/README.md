@@ -12,6 +12,7 @@ Shared code lives in the `game-kit` crate (`crates/game-kit/`, `adr-x12`). Each 
 | What is the extension and how do I use it? | This folder |
 | Which numbers and rules does Long Way use? | `games/long-way/docs/` |
 | Why was a decision made? | `dev-docs/adr/` |
+| What is planned for the kit? | [ROADMAP.md](ROADMAP.md) (`gk` items). The rules and the other roadmaps are in `dev-docs/ROADMAP.md`. |
 
 ## Symptom index
 

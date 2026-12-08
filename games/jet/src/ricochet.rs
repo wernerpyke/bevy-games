@@ -5,7 +5,7 @@
 //! sprite spins like a ball; `Move_Damaged` starts when it stops. The steering leaves it alone while it flies
 //! (`swarm.rs`), and it can be hit again once it has left the attack zone (b2).
 //!
-//! **Move to `game-kit` when a second game needs it** (`dev-docs/ROADMAP.md` rm103): first the pure core (`fly`,
+//! **Move to `game-kit` when a second game needs it** (`dev-docs/extensions/ROADMAP.md` gk006): first the pure core (`fly`,
 //! `leading_points`, `ricochet_direction`), then a plugin if the second game wants one.
 
 use std::f32::consts::TAU;

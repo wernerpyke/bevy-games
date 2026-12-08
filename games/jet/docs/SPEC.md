@@ -87,7 +87,7 @@ Collision tests one point, as in the original: the middle of the leading edge, o
 - **Trees:** 2 × 2 cells. The original places them in groups every 2 columns and every 1 row, so the rows overlap and the clusters look dense. Each tree picks one of the frames of `trees.aseprite` at random (5 on 2026-11-28, each as likely; the Pyxel game had 8, the 5th twice as likely) and a small random offset: x −16 to +16 px (twice the Pyxel range at 4×, so the columns of trees do not line up) and y 0 to 8 px up. Each tree stands on the bottom of its cell, so the trunk ends on the blocked area's edge and on its sort line; the canopy covers the row above, and the top row of a cluster reaches one cell above it (2026-11-26). 15% of the tree places stay empty at random, to break up the rows, but only inside the forest, where the trees beside and below hide the gap; a tree at the edge is always drawn. A tree at the end of a row shifts only outwards, so its thin art does not leave the end cell bare (2026-11-26). The offset and the gaps are only visual: every forest cell still blocks. Every forest cell is solid (`adr-jt14`); the player passes forest corners by its centre-line collision (`adr-jt16`). The Pyxel game's passable edge tiles are dropped.
 - **Forest in the map file:** the forest is a kit cell area (`adr-x62`). The file draws only the outline of each forest area with `F`; the loader fills the inside. The game places the tree sprites over the forest cells. The forest can change while the game runs (section 12).
 - The field layout is the brief's map (section 3 of the brief) fitted to 40 × 32. The brief's 40 × 40 collision map is the reference.
-- The forest will change over time in a later version (section 12, `rm104`). Then the map file is only the start state. The path exists (step 8 stub, 2026-12-01): setting a forest cell rebuilds the collision world, redraws the trees, and rebuilds the flow fields and the slime spawn places. The script command `forest:<column>:<row>:<on|off>[:<width>:<height>]` (rows from the top, the cell is the top left of the rectangle) plants or clears cells; seen: a Spinner walks through a gap cut through a clump.
+- The forest will change over time in a later version (section 12, `jet001`). Then the map file is only the start state. The path exists (step 8 stub, 2026-12-01): setting a forest cell rebuilds the collision world, redraws the trees, and rebuilds the flow fields and the slime spawn places. The script command `forest:<column>:<row>:<on|off>[:<width>:<height>]` (rows from the top, the cell is the top left of the rectangle) plants or clears cells; seen: a Spinner walks through a gap cut through a clump.
 
 ### Draw order
 
@@ -228,7 +228,7 @@ None.
 
 - **Port:** everything above. Done on 2026-12-02.
 - **Step 8 (2026-12-01):** the slime, a second enemy kind (section 6); the star pickup and the shockwave power-up in one spawn pool (section 7); the dynamic forest as a stub (section 5).
-- **Later (`adr-jt12`):** more enemy kinds, pickups and power-ups (`rm105`); a forest that changes over time (`rm104`).
+- **Later (`adr-jt12`):** more enemy kinds, pickups and power-ups (`jet002`); a forest that changes over time (`jet001`).
 - **Out of scope:** the web build, audio, a title screen.
 
 ## 13. Open questions

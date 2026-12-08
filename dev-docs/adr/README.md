@@ -39,4 +39,4 @@ IDs are assigned once and never reused or renumbered. A new record gets the next
 
 ## Referencing other documents
 
-Reference only long-lived documents: `ROADMAP.md` and `ROADMAP-completed.md` and their items (by ID, `rm<n>`), other ADRs, `docs/`, and the source. Do not reference `PLAN-*.md` files or their phases. Plans are deleted when done.
+Reference only long-lived documents: the roadmaps (listed in `dev-docs/ROADMAP.md`), `ROADMAP-completed.md` and their items (by ID, such as `gk004` or `lw012`), other ADRs, `docs/`, and the source. Do not reference `PLAN-*.md` files or their phases. Plans are deleted when done.

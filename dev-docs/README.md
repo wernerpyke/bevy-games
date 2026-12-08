@@ -8,7 +8,7 @@
 | Bevy | `bevy/` | What we learned about Bevy itself. `concepts.md` explains how it works, `notes.md` holds verified snippets and pitfalls for the pinned version. |
 | Extensions | `extensions/` | Our reusable additions on top of Bevy: what each does, its rules, parameters and limits. `extensions/README.md` is the index and holds the entry template. |
 | Tests | `testing.md` | How to write unit tests in any crate: rules, examples, checklist. |
-| Plans, roadmap and diagram rules | this folder | `ROADMAP.md` (open items, stable IDs), `ROADMAP-completed.md`, `diagrams.md` (Mermaid rules), and `PLAN-*.md` while a plan is active, `RESEARCH-*.md` and `ASSESS-*.md` for open assessments. |
+| Plans, roadmap and diagram rules | this folder | `ROADMAP.md` (workspace items, the rules for all roadmaps and the list of them), `ROADMAP-completed.md` (done items of all roadmaps), `diagrams.md` (Mermaid rules), and `PLAN-*.md` while a plan is active, `RESEARCH-*.md` and `ASSESS-*.md` for open assessments. |
 | Game documents | `games/<game>/docs/` | Values, object kinds, source layout and checks for one game. |
 
 Where to put new content:

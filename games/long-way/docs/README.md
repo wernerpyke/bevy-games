@@ -14,6 +14,7 @@ Documentation for this game only. General rules that other games may reuse are e
 | [balance.md](balance.md) | Balance rules between the player, the enemies and the weapons |
 | [adr.md](adr.md) | Decisions that apply to Long Way only |
 | [testing.md](testing.md) | Where the tests are and how to run them |
+| [ROADMAP.md](ROADMAP.md) | Open work for Long Way (`lw` items) |
 
 Related:
 - Extensions: `dev-docs/extensions/README.md`

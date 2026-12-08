@@ -44,7 +44,7 @@ The first build takes several minutes.
 
 ## Run in a browser (paused)
 
-The web build is paused (`dev-docs/adr/ENGINE.md` adr-e11): the games read their maps from disk, so they do not run in a browser now. The steps below are kept for when it comes back (`rm10`).
+The web build is paused (`dev-docs/adr/ENGINE.md` adr-e11): the games read their maps from disk, so they do not run in a browser now. The steps below are kept for when it comes back (`ws001`).
 
 Install the runner once: `cargo install wasm-server-runner`. The workspace `.cargo/config.toml` sets it as the runner for `wasm32-unknown-unknown`. Start it **from the crate folder**, because it serves `./assets` of the folder it runs in:
 
@@ -52,7 +52,7 @@ Install the runner once: `cargo install wasm-server-runner`. The workspace `.car
 cd games/<crate> && cargo run -p <crate> --target wasm32-unknown-unknown
 ```
 
-It prints a URL (`http://127.0.0.1:1334`). The first load is slow (the debug `.wasm` is over 100 MB). The real web release is `rm10`.
+It prints a URL (`http://127.0.0.1:1334`). The first load is slow (the debug `.wasm` is over 100 MB). The real web release is `ws001`.
 
 ## Troubleshooting
 

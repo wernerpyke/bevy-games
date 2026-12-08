@@ -17,7 +17,7 @@ Not started. Next: W5 (fire wall), design questions first.
 ## Out of scope
 
 - **WASM** (carried over from `PLAN-weapons.md`, the user's decision of 2026-11-11): no `rust.sh web`, no web run or size check in this plan. A later plan does the WASM check. This overrides `CLAUDE.md` working rule 8 for this plan.
-- A cooldown per cast (a separate plan), sound, the game over screen and restart flow (`rm9`), R-Town.
+- A cooldown per cast (a separate plan), sound, the game over screen and restart flow (`lw005`), R-Town.
 
 ## Decisions carried over
 
@@ -60,7 +60,7 @@ Not started. Next: W5 (fire wall), design questions first.
 ### Final step: migrate and delete
 
 - ADRs for the wall decisions (`games/long-way/docs/adr.md`, next free number). `weapons.md`: the wall sections, final values and tuning notes. `balance.md`: the wall rules. `source-layout.md`: the wall file. `docs/README.md`: the weapons line under Controls if it changes.
-- Update `rm9` in `dev-docs/ROADMAP.md` and the weapons entry in `ROADMAP-completed.md`.
+- Update `lw004` in `games/long-way/docs/ROADMAP.md` and the weapons entry in `ROADMAP-completed.md`.
 - Delete `games/particle-spike/`, the root `[patch.crates-io]` and `exclude` lines only if no longer needed (the patch stays while the kit uses the vendored Enoki, `adr-e9`), `PLAN-particle-spike.md`, and `RESEARCH-particles.md` if nothing lasting is left in it (move its verdict to `adr-e9` or `particles.md` first). Then delete this plan. Git history keeps them.
 - Run `./dev-scripts/rust.sh prune`. Ask before `cargo clean`.
 - Ask before each commit.
