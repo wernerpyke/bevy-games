@@ -4,6 +4,7 @@ use bevy_aseprite_ultra::prelude::*;
 use crate::camera::MAP_ORIGIN;
 use crate::collision::{PLAYER_BODY_HEIGHT, PLAYER_FEET_OFFSET, PLAYER_HALF_WIDTH};
 use crate::hp::{Hp, PlayerHurt};
+use crate::weapon_menu::DrawerState;
 use game_kit::animation::{View, play_if_changed, view_of};
 use game_kit::collision::{CollisionSettings, CollisionWorld, SlideAssist, move_feet};
 use game_kit::depth::DepthSort;
@@ -148,13 +149,24 @@ fn key_direction(keys: &ButtonInput<KeyCode>) -> Vec2 {
     direction
 }
 
+/// The way the arrow keys walk the player: none while the weapon drawer is open, because the arrows move its highlight
+/// then (`lw003`).
+fn walk_direction(keys: &ButtonInput<KeyCode>, drawer: &DrawerState) -> Vec2 {
+    if drawer.is_open() {
+        Vec2::ZERO
+    } else {
+        key_direction(keys)
+    }
+}
+
 /// While an arrow key is held, the player has no goal: the keys win over a click in the same frame and stop a walk to a
 /// clicked goal. Runs after `set_goal`.
 fn stop_goal_on_keys(
     keys: Res<ButtonInput<KeyCode>>,
+    drawer: Res<DrawerState>,
     mut query: Query<&mut MoveGoal, With<Player>>,
 ) {
-    if key_direction(&keys) == Vec2::ZERO {
+    if walk_direction(&keys, &drawer) == Vec2::ZERO {
         return;
     }
     for mut goal in &mut query {
@@ -166,13 +178,14 @@ fn stop_goal_on_keys(
 /// `MoveState` as the mover does, so `limit_player`, the animation and the aim of the weapons treat both walks the same.
 fn walk_by_keys(
     keys: Res<ButtonInput<KeyCode>>,
+    drawer: Res<DrawerState>,
     time: Res<Time>,
     transition: Res<MapTransition>,
     world: Res<CollisionWorld>,
     settings: Res<CollisionSettings>,
     mut query: Query<(&mut Transform, &mut MoveState, &mut KeyAssist), With<Player>>,
 ) {
-    let direction = key_direction(&keys);
+    let direction = walk_direction(&keys, &drawer);
     let locked = transition.locks_input();
     for (mut transform, mut state, mut assist) in &mut query {
         walk_one(
@@ -561,18 +574,29 @@ mod tests {
     }
 
     #[test]
-    fn a_held_arrow_key_clears_the_goal_and_no_key_keeps_it() {
-        for (held, kept) in [
-            (vec![], Some(Vec2::new(50.0, 60.0))),
-            (vec![KeyCode::ArrowDown], None),
+    fn a_held_arrow_key_clears_the_goal_and_no_key_or_an_open_drawer_keeps_it() {
+        use crate::inventory::Energy;
+        let closed = DrawerState::default;
+        let open = || DrawerState::open_for_test(Energy::Blue);
+        for (held, drawer, kept) in [
+            (vec![], closed(), Some(Vec2::new(50.0, 60.0))),
+            (vec![KeyCode::ArrowDown], closed(), None),
             // Opposite keys do not walk, so they do not stop a walk to a click.
             (
                 vec![KeyCode::ArrowLeft, KeyCode::ArrowRight],
+                closed(),
+                Some(Vec2::new(50.0, 60.0)),
+            ),
+            // The arrows move the highlight of an open drawer and do not walk.
+            (
+                vec![KeyCode::ArrowDown],
+                open(),
                 Some(Vec2::new(50.0, 60.0)),
             ),
         ] {
             let mut app = App::new();
             app.insert_resource(keys(&held))
+                .insert_resource(drawer)
                 .add_systems(Update, stop_goal_on_keys);
             let (_, player) = player_at(Vec2::ZERO);
             let entity = app

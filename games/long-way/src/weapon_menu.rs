@@ -210,6 +210,21 @@ pub struct DrawerState {
     highlight: Option<usize>,
 }
 
+impl DrawerState {
+    /// Whether a drawer is open (or sliding up). While it is, the arrows move its highlight and do not walk the player.
+    pub fn is_open(&self) -> bool {
+        self.open.is_some()
+    }
+
+    #[cfg(test)]
+    pub fn open_for_test(energy: Energy) -> Self {
+        Self {
+            open: Some(energy),
+            ..default()
+        }
+    }
+}
+
 #[derive(Component)]
 struct Drawer;
 
@@ -361,7 +376,7 @@ fn open_on_gauge_click(
 }
 
 /// While a drawer is open, Left and Right move the highlight and Enter loads the highlighted weapon (the user,
-/// 2026-12-09). Up and Down do nothing here.
+/// 2026-12-09). Up and Down do nothing here. Escape closes the drawer, and wins over Enter in the same frame.
 fn drawer_keys(
     keys: Res<ButtonInput<KeyCode>>,
     mut state: ResMut<DrawerState>,
@@ -371,6 +386,10 @@ fn drawer_keys(
     let Some(energy) = state.open else {
         return;
     };
+    if keys.just_pressed(KeyCode::Escape) {
+        state.open = None;
+        return;
+    }
     let weapons = weapons_for(energy);
     for (key, right) in [(KeyCode::ArrowLeft, false), (KeyCode::ArrowRight, true)] {
         if keys.just_pressed(key) {
@@ -933,6 +952,23 @@ mod tests {
             (slots(&app), open(&app)),
             ([Some(Tornado), Some(Fireball), None, None], None)
         );
+    }
+
+    #[test]
+    fn escape_closes_the_drawer_and_wins_over_enter_in_the_same_frame() {
+        let mut app = app();
+        let before = app.world().resource::<ActiveWeapons>().0;
+        click_gauge(&mut app, Energy::Red);
+        press_key(&mut app, KeyCode::Escape);
+        assert_eq!(open(&app), None);
+        click_gauge(&mut app, Energy::Red);
+        press_key(&mut app, KeyCode::ArrowLeft);
+        let mut keys = app.world_mut().resource_mut::<ButtonInput<KeyCode>>();
+        keys.press(KeyCode::Enter);
+        keys.press(KeyCode::Escape);
+        app.update();
+        assert_eq!(open(&app), None);
+        assert_eq!(app.world().resource::<ActiveWeapons>().0, before);
     }
 
     #[test]
