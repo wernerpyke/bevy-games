@@ -39,6 +39,8 @@ Verified patterns for the pinned version. Read before searching `bevy-src/`. Kee
 - `Vec2::normalize` can return 0.99999994 or 1.0 for the same direction depending on the length, so comparing normalised vectors between frames fires randomly. Compare signs or an enum.
 - In a test, `query_filtered::<Entity, Without<X>>()` also matches internal entities (systems and observers are entities). Filter by a component of your own.
 - Stored and recomputed positions drift by millionths (for example 76.8 comes back as 76.800003). Do not test exact equality against a coordinate. Use a tolerance.
+- A system that removes a marker from an entity it does not own (a one-shot such as `RandomStartFrame`) uses `try_remove`. Any other system can despawn the same entity in the same frame, and when its command is applied first, `remove` logs `WARN ... Entity despawned` (a pickup collected in the frame it appears).
+- `EntityCommands::remove` and `despawn` pass their error to Bevy's `warn` handler directly, so `FallbackErrorHandler(panic)` does not turn it into a test failure. To test for such a warning, collect the log on the test thread and run the schedule with `SingleThreadedExecutor` (`warnings_during` in `crates/game-kit/src/animation.rs`). Order the two systems with `before_ignore_deferred`: plain `before` adds a sync point, and the despawn is applied before the second system runs.
 
 ## Observers
 

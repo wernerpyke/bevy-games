@@ -4,12 +4,6 @@ Next free ID: `gk009`.
 
 Open items for the shared code (`crates/game-kit/`). The rules for all roadmaps and the list of roadmaps are in `dev-docs/ROADMAP.md`. Done items are in `dev-docs/ROADMAP-completed.md`. Ask the user before each design decision.
 
-### gk008. A despawn warning after a map change and F1 (priority 1)
-
-In Long Way, a run that walks from map 2 into map 3 through the marker exit and then presses F1 logs `WARN bevy_ecs::error::handler: ... Entity despawned` once: a queued command targets an entity that is already despawned. A run that starts in map 3 and presses F1 does not log it. It also appears at `3e2d245`, before the map root (`adr-x58`). Seen again on 2026-12-08.
-
-Reproduce: `./dev-scripts/rust.sh script long-way "wait:0.5;goto:2;wait:0.5;teleport:-520:-235;hold:right:1.5;wait:1;hold:f1:0.1;wait:0.5;quit" --debug`. Next step: build with the Bevy `debug` feature to get the command's name. Then make the command skip a missing entity, or run it before the despawn.
-
 ### gk004. One input layer (priority 2)
 
 Goal: no game reads `KeyCode` or mouse buttons directly. Today all three games do: Long Way in `player.rs` and `hud.rs`, R-Town in `input.rs` (`PlayerInput`, `adr-x22`), Jet in `input.rs` and `flow.rs`. The kit has the mouse part (`pointer.rs`, `WorldClick`, `adr-x42`). Long Way keyboard play (`lw003`) builds on this item.

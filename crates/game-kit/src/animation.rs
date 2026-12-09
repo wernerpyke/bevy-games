@@ -246,7 +246,7 @@ fn apply_random_start(
             continue;
         };
         let Some(range) = frame_range(aseprite, animation) else {
-            commands.entity(entity).remove::<RandomStartFrame>();
+            commands.entity(entity).try_remove::<RandomStartFrame>();
             continue;
         };
         let frames = range.end() - range.start() + 1;
@@ -254,7 +254,7 @@ fn apply_random_start(
         state.relative_frame = offset;
         state.current_frame = range.start() + offset;
         state.elapsed = std::time::Duration::ZERO;
-        commands.entity(entity).remove::<RandomStartFrame>();
+        commands.entity(entity).try_remove::<RandomStartFrame>();
     }
 }
 
@@ -272,7 +272,7 @@ fn apply_static_frame(
             let relative = frame.relative.min(range.end() - range.start());
             show_still(&mut animation, &mut state, &range, relative);
         }
-        commands.entity(entity).remove::<StaticFrame>();
+        commands.entity(entity).try_remove::<StaticFrame>();
     }
 }
 
@@ -295,7 +295,7 @@ fn apply_random_static(
             let relative = start_offset(frame.seed, range.end() - range.start() + 1);
             show_still(&mut animation, &mut state, &range, relative);
         }
-        commands.entity(entity).remove::<RandomStaticFrame>();
+        commands.entity(entity).try_remove::<RandomStaticFrame>();
     }
 }
 
@@ -531,6 +531,84 @@ mod tests {
         app.update();
         assert!(app.world().get::<RandomStartFrame>(entity).is_none());
         assert_eq!(frame_of(&app, entity), (1, 1, ELAPSED));
+    }
+
+    /// A system that despawns, with a command, every entity that waits for its first frame. It runs before the frame
+    /// systems without a sync point, so its commands are applied before theirs, like a pickup collected in the frame it
+    /// appears.
+    type Waiting = Or<(
+        With<RandomStartFrame>,
+        With<StaticFrame>,
+        With<RandomStaticFrame>,
+    )>;
+
+    fn despawn_waiting(mut commands: Commands, waiting: Query<Entity, Waiting>) {
+        for entity in &waiting {
+            commands.entity(entity).despawn();
+        }
+    }
+
+    /// The warnings logged on this thread while `run` runs.
+    fn warnings_during(run: impl FnOnce()) -> String {
+        use bevy::log::tracing_subscriber::{fmt, util::SubscriberInitExt};
+        use std::sync::{Arc, Mutex};
+
+        #[derive(Clone)]
+        struct Buffer(Arc<Mutex<Vec<u8>>>);
+        impl std::io::Write for Buffer {
+            fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
+                self.0.lock().unwrap().extend_from_slice(bytes);
+                Ok(bytes.len())
+            }
+            fn flush(&mut self) -> std::io::Result<()> {
+                Ok(())
+            }
+        }
+
+        let buffer = Buffer(Arc::default());
+        let writer = buffer.clone();
+        let guard = fmt()
+            .with_max_level(bevy::log::Level::WARN)
+            .with_writer(move || writer.clone())
+            .set_default();
+        run();
+        drop(guard);
+        String::from_utf8(buffer.0.lock().unwrap().clone()).unwrap()
+    }
+
+    #[test]
+    fn an_entity_despawned_in_the_frame_its_first_frame_is_set_is_no_warning() {
+        let (mut app, file) = frame_app();
+        app.add_systems(
+            Update,
+            despawn_waiting
+                .before_ignore_deferred(apply_random_start)
+                .before_ignore_deferred(apply_static_frame)
+                .before_ignore_deferred(apply_random_static),
+        )
+        // The log capture is for this thread only.
+        .edit_schedule(Update, |schedule| {
+            schedule.set_executor(bevy::ecs::schedule::SingleThreadedExecutor::new());
+        });
+        load(&mut app, &file, 4);
+        let entities = [
+            app.world_mut()
+                .spawn((animated(&file, None), RandomStartFrame { seed: 3 }))
+                .id(),
+            app.world_mut()
+                .spawn((animated(&file, Some("Run")), RandomStartFrame { seed: 3 }))
+                .id(),
+            app.world_mut()
+                .spawn((animated(&file, None), StaticFrame { relative: 2 }))
+                .id(),
+            app.world_mut()
+                .spawn((animated(&file, None), RandomStaticFrame { seed: 3 }))
+                .id(),
+        ];
+        assert_eq!(warnings_during(|| app.update()), "");
+        for entity in entities {
+            assert!(app.world().get_entity(entity).is_err());
+        }
     }
 
     #[test]

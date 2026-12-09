@@ -108,7 +108,7 @@ Closed 2026-12-08, kit, in the review of the kit roadmap. The kit flow (`AppFlow
 
 ### Kit: map loading and map data (closed without being done)
 
-Closed 2026-12-08, kit, in the review of the kit roadmap. These were parts 1 and 2 of the map format item (`gk001`, which is now only the visual editor). Part 1 (loading) was mostly done: maps are read from disk and F1 reloads them (`adr-e11`), parse errors have line numbers (`MapError`), and dynamic obstacles have temporary blocked areas (`adr-x48`) and cell areas (`adr-x62`). Part 2 (several layers, objects with settings, triggers, a companion YAML or TOML file) was a list of format options that no map needed. A new item is added when a map needs one of them. The F1 despawn warning from that item is now `gk008`.
+Closed 2026-12-08, kit, in the review of the kit roadmap. These were parts 1 and 2 of the map format item (`gk001`, which is now only the visual editor). Part 1 (loading) was mostly done: maps are read from disk and F1 reloads them (`adr-e11`), parse errors have line numbers (`MapError`), and dynamic obstacles have temporary blocked areas (`adr-x48`) and cell areas (`adr-x62`). Part 2 (several layers, objects with settings, triggers, a companion YAML or TOML file) was a list of format options that no map needed. A new item is added when a map needs one of them. The F1 despawn warning from that item became `gk008` ("A despawn warning after a map change and F1", below).
 
 ### Workspace: screen size and shape (closed without being done)
 
@@ -125,3 +125,7 @@ Closed 2026-12-08, workspace, in the review of the workspace roadmap. The item o
 ### R-Town: player HP (closed as a duplicate)
 
 Closed 2026-12-08, R-Town, in the review of the R-Town roadmap. `games/r-town/docs/SPEC.md` section 7 already lists hit points, damage, a death screen and restart flow as "not yet decided". The R-Town roadmap now points to the spec for its deferred design topics.
+
+### A despawn warning after a map change and F1
+
+Done 2026-12-09, kit (was `gk008`). In Long Way, walking from map 2 into map 3 and pressing F1 logged `WARN ... Entity despawned` once. F1 respawned the two pickups that the player had walked over, under the player's feet. In the next frame `collectable::collect` despawned a pickup, and `animation::apply_random_start` removed its `RandomStartFrame` with `remove`. When the despawn was applied first, the remove logged the warning. A run that starts in map 3 does not start on a pickup. The fix: the three one-shot frame systems in `animation.rs` use `try_remove`. Test: `an_entity_despawned_in_the_frame_its_first_frame_is_set_is_no_warning`, which collects the log, because `remove` and `despawn` bypass `FallbackErrorHandler`. Learnings in `dev-docs/bevy/notes.md`, "Pitfalls". Found without the Bevy `debug` feature (an extra Bevy build of about 2 GB): a temporary `On<Despawn<Transform>>` observer that logged the entity, its parent and a few known components.
