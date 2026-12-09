@@ -2,7 +2,8 @@
 //! area, with one button for each weapon of that energy. A click on a button loads that weapon into the active slot
 //! of its energy (`ActiveWeapons`) and the drawer slides away. It does not cast: a click on the active weapon button
 //! in the HUD sends `ActiveWeaponClicked`, and `weapons/mod.rs` turns it into `CastWeapon` (`adr-lw31`,
-//! `adr-lw34`). The game does not pause.
+//! `adr-lw34`). The game does not pause. In an open drawer Left and Right move a highlight and Enter loads its weapon
+//! (`lw003`). The pointer moves the same highlight.
 //!
 //! The drawer is its own UI root on the game camera (a child of `Hud` would be clipped to the HUD region). It is
 //! `BlocksWorldClick`, so a click on it does not walk the player (`adr-x44`). Times use real time, so they would
@@ -200,11 +201,13 @@ pub struct ActiveWeaponClicked(pub Energy);
 
 /// What the drawer shows. `open` is the energy whose drawer is up (or sliding up), `slide` goes from 0 (hidden) to 1
 /// (fully up), and `shown` is the energy that the buttons were built for. They stay while the drawer slides down.
+/// `highlight` is the index in `weapons_for(open)` of the button that Enter loads. The keys and the pointer move it.
 #[derive(Resource, Default)]
 pub struct DrawerState {
     open: Option<Energy>,
     slide: f32,
     shown: Option<Energy>,
+    highlight: Option<usize>,
 }
 
 #[derive(Component)]
@@ -214,11 +217,12 @@ struct Drawer;
 #[derive(Component)]
 struct ButtonRow;
 
-/// A drawer button: the weapon it loads into the slot of `energy`.
+/// A drawer button: the weapon it loads into the slot of `energy`, and its place in `weapons_for(energy)`.
 #[derive(Component)]
 struct WeaponButton {
     energy: Energy,
     weapon: WeaponKind,
+    index: usize,
 }
 
 pub struct WeaponMenuPlugin;
@@ -237,7 +241,9 @@ impl Plugin for WeaponMenuPlugin {
                     open_on_gauge_click,
                     close_on_world_click,
                     close_on_active_click,
+                    drawer_keys,
                     rebuild_buttons,
+                    colour_buttons,
                     slide_drawer,
                 )
                     .chain(),
@@ -252,6 +258,37 @@ fn next_open(current: Option<Energy>, clicked: Energy) -> Option<Energy> {
     } else {
         Some(clicked)
     }
+}
+
+/// The button highlighted when a drawer of `weapons` opens: the `loaded` weapon, otherwise the first built one
+/// (the user, 2026-12-09). `None` when no weapon is built.
+fn start_highlight(
+    weapons: &[WeaponKind],
+    loaded: Option<WeaponKind>,
+    built: &BuiltWeapons,
+) -> Option<usize> {
+    loaded
+        .filter(|&weapon| built.contains(weapon))
+        .and_then(|loaded| weapons.iter().position(|&weapon| weapon == loaded))
+        .or_else(|| weapons.iter().position(|&weapon| built.contains(weapon)))
+}
+
+/// The highlight after one step to the right (or left): the next built weapon that way, past the dimmed ones. At the
+/// last built weapon it stays (the user, 2026-12-09).
+fn step_highlight(
+    weapons: &[WeaponKind],
+    current: Option<usize>,
+    right: bool,
+    built: &BuiltWeapons,
+) -> Option<usize> {
+    let current = current?;
+    let is_built = |&index: &usize| built.contains(weapons[index]);
+    let next = if right {
+        (current + 1..weapons.len()).find(is_built)
+    } else {
+        (0..current).rev().find(is_built)
+    };
+    Some(next.unwrap_or(current))
 }
 
 /// The new progress after `delta` seconds, going up while `open` and down otherwise.
@@ -309,10 +346,57 @@ fn spawn_drawer(mut commands: Commands, server: Res<AssetServer>) {
         });
 }
 
-fn open_on_gauge_click(mut clicks: MessageReader<GaugeClicked>, mut state: ResMut<DrawerState>) {
+fn open_on_gauge_click(
+    mut clicks: MessageReader<GaugeClicked>,
+    mut state: ResMut<DrawerState>,
+    active: Res<ActiveWeapons>,
+    built: Res<BuiltWeapons>,
+) {
     for click in clicks.read() {
         state.open = next_open(state.open, click.0);
+        state.highlight = state.open.and_then(|energy| {
+            start_highlight(weapons_for(energy), active.get(energy, &built), &built)
+        });
     }
+}
+
+/// While a drawer is open, Left and Right move the highlight and Enter loads the highlighted weapon (the user,
+/// 2026-12-09). Up and Down do nothing here.
+fn drawer_keys(
+    keys: Res<ButtonInput<KeyCode>>,
+    mut state: ResMut<DrawerState>,
+    mut active: ResMut<ActiveWeapons>,
+    built: Res<BuiltWeapons>,
+) {
+    let Some(energy) = state.open else {
+        return;
+    };
+    let weapons = weapons_for(energy);
+    for (key, right) in [(KeyCode::ArrowLeft, false), (KeyCode::ArrowRight, true)] {
+        if keys.just_pressed(key) {
+            let highlight = step_highlight(weapons, state.highlight, right, &built);
+            if highlight != state.highlight {
+                state.highlight = highlight;
+            }
+        }
+    }
+    if keys.just_pressed(KeyCode::Enter)
+        && let Some(index) = state.highlight
+    {
+        load_into_slot(&mut active, &mut state, energy, weapons[index]);
+    }
+}
+
+/// Loads `weapon` into the slot of `energy` and closes the drawer: a click on a drawer button and Enter both do this.
+fn load_into_slot(
+    active: &mut ActiveWeapons,
+    state: &mut DrawerState,
+    energy: Energy,
+    weapon: WeaponKind,
+) {
+    active.load(energy, weapon);
+    info!("weapons: loaded {} for {energy:?}", weapon.label());
+    state.open = None;
 }
 
 /// A click in the game area, outside the drawer, closes it. The click still walks the player.
@@ -356,7 +440,7 @@ fn rebuild_buttons(
                 let font = TextFont::from_font_size(LABEL_SIZE).with_font(server.load(FONT));
                 row.spawn(label("No weapons yet", font, HUD_TEXT));
             }
-            for &weapon in weapons {
+            for (index, &weapon) in weapons.iter().enumerate() {
                 // A weapon that is not built is dimmed and takes no clicks.
                 let alpha = if built.contains(weapon) {
                     1.0
@@ -364,7 +448,11 @@ fn rebuild_buttons(
                     DIM_ALPHA
                 };
                 let mut button = row.spawn((
-                    WeaponButton { energy, weapon },
+                    WeaponButton {
+                        energy,
+                        weapon,
+                        index,
+                    },
                     Node {
                         width: px(BUTTON_SIZE.x),
                         height: px(BUTTON_SIZE.y),
@@ -376,10 +464,12 @@ fn rebuild_buttons(
                     },
                     BackgroundColor(BUTTON_NORMAL.with_alpha(alpha)),
                 ));
+                // The pointer moves the highlight (`colour_buttons`), and it stays when the pointer leaves, so the
+                // keys and the pointer share it. A press shows its own colour until the release or the leave.
                 if built.contains(weapon) {
                     button
-                        .observe(set_colour::<PointerEnter>(BUTTON_HOVER))
-                        .observe(set_colour::<PointerLeave>(BUTTON_NORMAL))
+                        .observe(highlight_on_hover)
+                        .observe(set_colour::<PointerLeave>(BUTTON_HOVER))
                         .observe(set_colour::<PointerPress>(BUTTON_PRESSED))
                         .observe(set_colour::<PointerRelease>(BUTTON_HOVER))
                         .observe(load_weapon);
@@ -444,10 +534,45 @@ fn load_weapon(
     if click.button != PointerButton::Primary {
         return;
     }
-    if let Ok(&WeaponButton { energy, weapon }) = buttons.get(click.event_target()) {
-        active.load(energy, weapon);
-        info!("weapons: loaded {} for {energy:?}", weapon.label());
-        state.open = None;
+    if let Ok(&WeaponButton { energy, weapon, .. }) = buttons.get(click.event_target()) {
+        load_into_slot(&mut active, &mut state, energy, weapon);
+    }
+}
+
+/// The pointer over the button of a built weapon highlights it.
+fn highlight_on_hover(
+    enter: On<PointerEnter>,
+    buttons: Query<&WeaponButton>,
+    mut state: ResMut<DrawerState>,
+) {
+    if let Ok(button) = buttons.get(enter.event_target())
+        && state.highlight != Some(button.index)
+    {
+        state.highlight = Some(button.index);
+    }
+}
+
+/// The highlighted button has the hover colour and every other built one the normal colour. A dimmed button keeps its
+/// colour, and the highlighted one keeps the pressed colour while a press holds it.
+fn colour_buttons(
+    state: Res<DrawerState>,
+    built: Res<BuiltWeapons>,
+    mut buttons: Query<(&WeaponButton, &mut BackgroundColor)>,
+) {
+    for (button, mut background) in &mut buttons {
+        if !built.contains(button.weapon) {
+            continue;
+        }
+        let highlighted = state.highlight == Some(button.index);
+        if highlighted && background.0 == BUTTON_PRESSED {
+            continue;
+        }
+        let colour = if highlighted {
+            BUTTON_HOVER
+        } else {
+            BUTTON_NORMAL
+        };
+        background.set_if_neq(BackgroundColor(colour));
     }
 }
 
@@ -549,6 +674,7 @@ mod tests {
         let mut app = crate::test_util::asset_app(50);
         crate::test_util::register_built_weapons(&mut app);
         app.add_message::<WorldClick>()
+            .init_resource::<ButtonInput<KeyCode>>()
             .add_plugins(WeaponMenuPlugin);
         app.update();
         app
@@ -683,6 +809,155 @@ mod tests {
             ]
         );
         assert_eq!(open(&app), None);
+    }
+
+    #[test]
+    fn a_drawer_starts_on_the_loaded_weapon_or_else_the_first_built_one() {
+        use WeaponKind::{FireRing, FireWall, Fireball, IceRing, IceWall, Tornado};
+        let red = [Fireball, FireRing, FireWall];
+        let blue = [Tornado, IceRing, IceWall];
+        let built = BuiltWeapons(vec![FireRing, FireWall, IceRing]);
+        assert_eq!(start_highlight(&red, Some(FireWall), &built), Some(2));
+        // The loaded weapon is not built, or no weapon is loaded: the first built one, past the dimmed fireball.
+        assert_eq!(start_highlight(&red, Some(Fireball), &built), Some(1));
+        assert_eq!(start_highlight(&red, None, &built), Some(1));
+        assert_eq!(start_highlight(&blue, None, &built), Some(1));
+        assert_eq!(
+            start_highlight(&blue, Some(IceRing), &BuiltWeapons(vec![])),
+            None
+        );
+        assert_eq!(start_highlight(&[], None, &built), None);
+    }
+
+    #[test]
+    fn a_step_skips_dimmed_weapons_and_stops_at_each_end() {
+        use WeaponKind::{FireRing, FireWall, Fireball, IceRing, IceWall, Tornado};
+        let weapons = [Fireball, FireRing, FireWall, Tornado];
+        let built = BuiltWeapons(vec![Fireball, FireWall, Tornado]);
+        // (from, right, to): FireRing at 1 is dimmed.
+        let cases = [
+            (0, true, 2),
+            (2, true, 3),
+            (3, true, 3),
+            (3, false, 2),
+            (2, false, 0),
+            (0, false, 0),
+        ];
+        for (from, right, to) in cases {
+            assert_eq!(
+                step_highlight(&weapons, Some(from), right, &built),
+                Some(to),
+                "{from} {right}"
+            );
+        }
+        // Only dimmed weapons that way: the highlight stays.
+        let blue = [IceRing, Tornado, IceWall];
+        let only_tornado = BuiltWeapons(vec![Tornado]);
+        assert_eq!(step_highlight(&blue, Some(1), true, &only_tornado), Some(1));
+        assert_eq!(
+            step_highlight(&blue, Some(1), false, &only_tornado),
+            Some(1)
+        );
+        assert_eq!(step_highlight(&blue, None, true, &only_tornado), None);
+    }
+
+    /// Presses `key` for one update. Without the input plugin nothing clears `just_pressed`, so it is cleared here.
+    fn press_key(app: &mut App, key: KeyCode) {
+        app.world_mut()
+            .resource_mut::<ButtonInput<KeyCode>>()
+            .press(key);
+        app.update();
+        let mut keys = app.world_mut().resource_mut::<ButtonInput<KeyCode>>();
+        keys.release(key);
+        keys.clear();
+    }
+
+    fn highlight(app: &App) -> Option<usize> {
+        app.world().resource::<DrawerState>().highlight
+    }
+
+    /// The colour of the drawer button of each weapon in `weapons`.
+    fn colours(app: &mut App, weapons: &[WeaponKind]) -> Vec<Color> {
+        weapons
+            .iter()
+            .map(|&weapon| {
+                let entity = button(app, weapon);
+                app.world().get::<BackgroundColor>(entity).unwrap().0
+            })
+            .collect()
+    }
+
+    #[test]
+    fn the_arrows_move_the_highlight_and_enter_loads_it_into_the_open_slot_and_closes() {
+        use WeaponKind::{FireRing, FireWall, Fireball, IceRing, Tornado};
+        let mut app = app();
+        let slots = |app: &App| app.world().resource::<ActiveWeapons>().0;
+        // No drawer: the arrows and Enter do nothing.
+        let before = slots(&app);
+        for key in [KeyCode::ArrowRight, KeyCode::Enter] {
+            press_key(&mut app, key);
+        }
+        assert_eq!((slots(&app), highlight(&app)), (before, None));
+
+        // Red opens on its loaded fire ring. Right stops before the dimmed fire wall, Left moves to the fireball.
+        click_gauge(&mut app, Energy::Red);
+        assert_eq!(highlight(&app), Some(1));
+        let red = [Fireball, FireRing, FireWall];
+        let dim = BUTTON_NORMAL.with_alpha(DIM_ALPHA);
+        assert_eq!(colours(&mut app, &red), [BUTTON_NORMAL, BUTTON_HOVER, dim]);
+        press_key(&mut app, KeyCode::ArrowRight);
+        assert_eq!(highlight(&app), Some(1));
+        press_key(&mut app, KeyCode::ArrowLeft);
+        assert_eq!(highlight(&app), Some(0));
+        assert_eq!(colours(&mut app, &red), [BUTTON_HOVER, BUTTON_NORMAL, dim]);
+        // Up and Down do nothing.
+        for key in [KeyCode::ArrowUp, KeyCode::ArrowDown] {
+            press_key(&mut app, key);
+        }
+        assert_eq!((highlight(&app), open(&app)), (Some(0), Some(Energy::Red)));
+        press_key(&mut app, KeyCode::Enter);
+        assert_eq!(
+            (slots(&app), open(&app)),
+            ([Some(Tornado), Some(Fireball), None, None], None)
+        );
+
+        // Blue opens on its loaded ice ring at 1, not at 0 where red was left. Enter loads the tornado into blue only.
+        app.world_mut()
+            .resource_mut::<ActiveWeapons>()
+            .set_for_test(Energy::Blue, Some(IceRing));
+        click_gauge(&mut app, Energy::Blue);
+        assert_eq!(highlight(&app), Some(1));
+        press_key(&mut app, KeyCode::ArrowLeft);
+        press_key(&mut app, KeyCode::Enter);
+        assert_eq!(
+            (slots(&app), open(&app)),
+            ([Some(Tornado), Some(Fireball), None, None], None)
+        );
+    }
+
+    #[test]
+    fn the_pointer_moves_the_highlight_that_enter_loads_and_a_dimmed_button_takes_no_highlight() {
+        use WeaponKind::{FireRing, FireWall, Fireball, Tornado};
+        let mut app = app();
+        click_gauge(&mut app, Energy::Red);
+        let fireball = button(&mut app, Fireball);
+        crate::test_util::enter(&mut app, fireball);
+        app.update();
+        assert_eq!(highlight(&app), Some(0));
+        let wall = button(&mut app, FireWall);
+        crate::test_util::enter(&mut app, wall);
+        app.update();
+        assert_eq!(highlight(&app), Some(0), "the fire wall is not built");
+        let dim = BUTTON_NORMAL.with_alpha(DIM_ALPHA);
+        assert_eq!(
+            colours(&mut app, &[Fireball, FireRing, FireWall]),
+            [BUTTON_HOVER, BUTTON_NORMAL, dim]
+        );
+        press_key(&mut app, KeyCode::Enter);
+        assert_eq!(
+            app.world().resource::<ActiveWeapons>().0,
+            [Some(Tornado), Some(Fireball), None, None]
+        );
     }
 
     #[test]

@@ -97,6 +97,16 @@ pub fn click(app: &mut App, entity: Entity, button: PointerButton) {
     });
 }
 
+/// Triggers the pointer entering `entity`, as the picking backend does.
+pub fn enter(app: &mut App, entity: Entity) {
+    app.world_mut().trigger(PointerEnter {
+        entity,
+        pointer: pointer(),
+        hit: bevy::picking::backend::HitData::new(Entity::PLACEHOLDER, 0.0, None, None),
+        is_in_bounds: true,
+    });
+}
+
 /// Registers the weapons that the game's weapon plugins cast, for a test app without those plugins. The list is
 /// checked against the plugins in `weapons::tests`.
 pub fn register_built_weapons(app: &mut App) {
