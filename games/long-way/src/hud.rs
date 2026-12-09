@@ -1,13 +1,14 @@
+use bevy::picking::Pickable;
 use bevy::prelude::*;
 use bevy::ui::InteractionDisabled;
 use game_kit::animation::{StaticFrame, all_frames_animation, tag_animation};
-use game_kit::hud::{Gauge, GaugeStyle, Hud, approach, gauge, image_button};
+use game_kit::hud::{Gauge, GaugeStyle, Hud, approach, gauge, image_button, label};
 
 use crate::camera::VIEW_HEIGHT;
 use crate::hp::Hp;
 use crate::inventory::{Energy, Inventory};
 use crate::weapon_menu::{
-    ActiveWeaponClicked, ActiveWeapons, BuiltWeapons, GaugeClicked, ICON_SIZE, weapon_icon,
+    ActiveWeaponClicked, ActiveWeapons, BuiltWeapons, FONT, GaugeClicked, ICON_SIZE, weapon_icon,
 };
 use crate::weapons::values::values;
 
@@ -60,6 +61,36 @@ fn press_weapon_keys(
     }
 }
 
+/// The name of `key` on its label in the HUD. `None` for a key that has no name here yet.
+fn key_label(key: KeyCode) -> Option<&'static str> {
+    Some(match key {
+        KeyCode::Digit1 => "1",
+        KeyCode::Digit2 => "2",
+        KeyCode::Digit3 => "3",
+        KeyCode::Digit4 => "4",
+        KeyCode::KeyZ => "Z",
+        KeyCode::KeyX => "X",
+        KeyCode::KeyC => "C",
+        KeyCode::KeyV => "V",
+        _ => None?,
+    })
+}
+
+/// The drawer key and the cast key of `energy`, from `WEAPON_KEYS`.
+fn keys_of(energy: Energy) -> (KeyCode, KeyCode) {
+    let (_, drawer, cast) = WEAPON_KEYS
+        .into_iter()
+        .find(|(e, _, _)| *e == energy)
+        .expect("every energy has keys");
+    (drawer, cast)
+}
+
+/// The key labels: white (the user, 2026-12-09), in the bottom-left corner of each gauge and active button, `KEY_INSET`
+/// art pixels from its left and bottom edges.
+const KEY_TEXT: Color = Color::WHITE;
+const KEY_SIZE: f32 = 16.0;
+const KEY_INSET: f32 = 4.0;
+
 /// The energies from left to right: one column each for a button and a gauge.
 const COLUMNS: [Energy; 4] = [Energy::Red, Energy::Blue, Energy::Violet, Energy::Black];
 /// Width of the bar, and the columns in it, in art pixels. The columns fill the bar from x 2 to the right edge, under
@@ -81,7 +112,7 @@ const BUTTON_ART: &str = "art/ui/weapon_button.aseprite";
 
 /// Top and height of a gauge, and the space above and below it that also takes the click, in art pixels.
 const GAUGE_TOP: f32 = 70.0;
-const GAUGE_HEIGHT: f32 = 12.0;
+const GAUGE_HEIGHT: f32 = 28.0;
 const GAUGE_CLICK_PAD: f32 = 2.0;
 /// The empty part of a gauge: palette colour `#1f1932`.
 const GAUGE_TRACK: Color = Color::srgb(0.1216, 0.0980, 0.1961);
@@ -202,6 +233,37 @@ fn spawn_hud_content(
                 ..default()
             },
         ));
+        // The key labels sit in rows of their own over the buttons and gauges, which rebuild their children, and take
+        // no pointer, so a click still reaches the button or gauge below.
+        let font = TextFont::from_font_size(KEY_SIZE).with_font(server.load(FONT));
+        for (top, height, cast) in [
+            (BUTTON_TOP, BUTTON_HEIGHT, true),
+            (GAUGE_TOP, GAUGE_HEIGHT, false),
+        ] {
+            hud.spawn((row(top), Pickable::IGNORE))
+                .with_children(|row| {
+                    for energy in COLUMNS {
+                        let (drawer_key, cast_key) = keys_of(energy);
+                        let key = if cast { cast_key } else { drawer_key };
+                        let mut cell = row.spawn((
+                            Node {
+                                width: px(COLUMN_WIDTH),
+                                height: px(height),
+                                align_items: AlignItems::FlexEnd,
+                                padding: UiRect::new(px(KEY_INSET), px(0), px(0), px(KEY_INSET)),
+                                ..default()
+                            },
+                            Pickable::IGNORE,
+                        ));
+                        if let Some(text) = key_label(key) {
+                            cell.with_child((
+                                label(text, font.clone(), KEY_TEXT),
+                                Pickable::IGNORE,
+                            ));
+                        }
+                    }
+                });
+        }
     });
 }
 
@@ -438,6 +500,62 @@ mod tests {
             .find(|(_, component)| matches(component))
             .map(|(entity, _)| entity)
             .unwrap()
+    }
+
+    #[test]
+    fn each_key_of_the_table_has_its_label_and_another_key_has_none() {
+        let labels: Vec<_> = COLUMNS
+            .map(|energy| {
+                let (drawer, cast) = keys_of(energy);
+                (key_label(drawer), key_label(cast))
+            })
+            .into();
+        assert_eq!(
+            labels,
+            [
+                (Some("1"), Some("Z")),
+                (Some("2"), Some("X")),
+                (Some("3"), Some("C")),
+                (Some("4"), Some("V")),
+            ]
+        );
+        assert_eq!(key_label(KeyCode::KeyA), None);
+    }
+
+    #[test]
+    fn the_cast_keys_label_the_buttons_and_the_drawer_keys_the_gauges_from_left_to_right() {
+        let mut app = app();
+        let world = app.world_mut();
+        let mut rows: Vec<(f32, Vec<String>)> = world
+            .query_filtered::<(&Node, &Children), With<Pickable>>()
+            .iter(world)
+            // The cells take no pointer either, but only the rows are placed with a top.
+            .filter_map(|(node, cells)| {
+                let Val::Px(top) = node.top else {
+                    return None;
+                };
+                let texts = cells
+                    .iter()
+                    .flat_map(|cell| world.get::<Children>(cell).unwrap().iter())
+                    .map(|text| world.get::<Text>(text).unwrap().0.clone())
+                    .collect();
+                Some((top, texts))
+            })
+            .collect();
+        rows.sort_by(|a, b| a.0.total_cmp(&b.0));
+        assert_eq!(
+            rows,
+            [
+                (
+                    BUTTON_TOP,
+                    vec!["Z".into(), "X".into(), "C".into(), "V".into()]
+                ),
+                (
+                    GAUGE_TOP,
+                    vec!["1".into(), "2".into(), "3".into(), "4".into()]
+                ),
+            ]
+        );
     }
 
     #[test]

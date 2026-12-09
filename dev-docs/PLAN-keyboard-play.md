@@ -4,7 +4,7 @@ Roadmap item `lw003` (`games/long-way/docs/ROADMAP.md`). Goal: the player can pl
 
 ## Status (2026-12-09): resume here
 
-Not started. Next: K1, open questions first.
+K1 (K1a and K1b) is done in code, not committed: the gauges are 28 px high, and the key labels are in `hud.rs` (`key_label`, `keys_of`, the label rows in `spawn_hud_content`). Next: the user's play test of K1, then K2, open questions first.
 
 ## What is already in place
 
@@ -20,6 +20,7 @@ Not started. Next: K1, open questions first.
 | Load from the drawer | While a drawer is open, Left and Right move a highlight over its buttons, and Enter loads the highlighted weapon. The arrows do not walk the player while a drawer is open. |
 | Pause | The drawer does not pause the game. `adr-lw31` stays. The real pause comes with `lw005`. |
 | Order | `lw003` comes before the kit input layer `gk004`. The keys stay in the game table `WEAPON_KEYS`. The labels read from that table, so `gk004` can change the source later without a HUD change. |
+| Gauges and labels (K1) | Layout (a): the gauges are 28 px high (y 70 to 98), and the HP row stays at y 104. The digit sits inside the gauge, and the letter inside the active button. Both are white, in the bottom-left corner, 4 px from the left and bottom edges, in Courier Prime at 16 px. |
 
 ## Out of scope
 

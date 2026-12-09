@@ -31,7 +31,7 @@ const CLOSE_SECS: f32 = 0.15;
 /// tag per weapon, see `WeaponKind::icon_tag`).
 const DRAWER_ART: &str = "art/ui/weapon_drawer.aseprite";
 const ICON_ART: &str = "art/ui/weapon_icons.aseprite";
-const FONT: &str = "fonts/CourierPrime-Regular.ttf";
+pub const FONT: &str = "fonts/CourierPrime-Regular.ttf";
 
 /// Width of the drawer picture in art pixels.
 const DRAWER_ART_WIDTH: f32 = 512.0;
