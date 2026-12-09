@@ -113,7 +113,7 @@ Verified patterns for the pinned version. Read before searching `bevy-src/`. Kee
 - `TextFont::from_font_size(32.0).with_font(server.load("fonts/X.ttf"))`. `font` is a `FontSource` in 0.20.
 - `app.insert_state(S::X)`, `app.add_sub_state::<Sub>()`, `OnEnter(S::X)`, `OnExit(S::X)`, `in_state(S::X)`, `DespawnOnExit(S::X)`, `NextState<S>` with `.set(..)` (verified in `app_state.rs`, `examples/state/sub_states.rs`). A headless test needs `bevy::state::app::StatesPlugin` and `init_resource::<ButtonInput<KeyCode>>()`, and the state change shows after two `app.update()` calls. A pause toggle needs `Time<Virtual>::pause()` and `unpause()`.
 - A sub state is removed with its source, and its `OnExit` runs, so leaving `Playing` while `Paused` still runs the `OnExit(Paused)` system.
-- `bevy::picking::Pickable { should_block_lower: true, is_hoverable: false }` on a UI node stops picking below it.
+- `bevy::picking::Pickable { should_block_lower: true, is_hoverable: false }` on a UI node stops picking below it. `Pickable::IGNORE` on an overlay node and on each of its children lets a click through to the node below (verified by script in `games/long-way/src/hud.rs`, the key labels).
 - A system with `Single<(&mut Camera, ..), With<A>>` and `Single<&mut Camera, With<B>>` needs `Without<B>` and `Without<A>` filters, or Bevy reports a query conflict. A long tuple in a `Single` trips clippy `type_complexity`: use a `type` alias.
 - Test without a window: `App::new().add_plugins(MinimalPlugins)`, `init_resource::<UiScale>()`, and spawn `(Window { resolution: (720, 1080).into(), ..default() }, PrimaryWindow)`. `Window::physical_size()` works without a backend.
 

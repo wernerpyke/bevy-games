@@ -21,7 +21,7 @@ Collision rules for the feet (trees, rocks, edges, sliding): `collision.md`.
 
 - **Click.** A left click sets a goal. The player walks there by the nav grid, around blocked cells. A click on a blocked place, or outside the walkable area, goes to the nearest place the player can reach. A new click replaces the goal (`adr-lw30`).
 - **Arrow keys.** The player walks the way the keys point, with the collision and sliding rules of `move_feet`. While a key is held the player has no goal: the keys win over a click in the same frame. Two opposite keys cancel each other (`adr-lw38`).
-- **Weapons.** 1 to 4 open the drawers, Z, X, C and V cast (`adr-lw38`, `weapons.md`). A weapon aims from the player's feet and the direction the player last walked in.
+- **Weapons.** 1 to 4 open the drawers, Z, X, C and V cast (`adr-lw38`, `weapons.md`). In an open drawer, Left and Right move the highlight, Enter loads the highlighted weapon and Escape closes the drawer. The arrows do not walk while a drawer is open (`adr-lw45`). The HUD shows each key on its button or gauge. A weapon aims from the player's feet and the direction the player last walked in.
 - The feet stay inside the map, and the body stays below the top edge (`limit_player`). While the screen fades the player stands still, and a map change clears the goal.
 
 ## Start and arrival

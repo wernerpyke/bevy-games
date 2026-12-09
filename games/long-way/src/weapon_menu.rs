@@ -3,7 +3,7 @@
 //! of its energy (`ActiveWeapons`) and the drawer slides away. It does not cast: a click on the active weapon button
 //! in the HUD sends `ActiveWeaponClicked`, and `weapons/mod.rs` turns it into `CastWeapon` (`adr-lw31`,
 //! `adr-lw34`). The game does not pause. In an open drawer Left and Right move a highlight and Enter loads its weapon
-//! (`lw003`). The pointer moves the same highlight.
+//! (`adr-lw45`). The pointer moves the same highlight.
 //!
 //! The drawer is its own UI root on the game camera (a child of `Hud` would be clipped to the HUD region). It is
 //! `BlocksWorldClick`, so a click on it does not walk the player (`adr-x44`). Times use real time, so they would

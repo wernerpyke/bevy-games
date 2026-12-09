@@ -6,19 +6,12 @@ Open items for Long Way. The rules for all roadmaps are in `dev-docs/ROADMAP.md`
 
 Kit items that Long Way waits for or uses: `gk001` (map editor), `gk003` (collision groups), `gk004` (one input layer). Workspace item: `ws001` (web build).
 
-### lw003. Keyboard-only play (priority 1)
-
-Wanted by the user, 2026-11-13. The kit input layer is `gk004`.
-- Key labels on the weapon buttons (Z, X, C, V) and the gauges (1 to 4), made from `WEAPON_KEYS` (`hud.rs`) so that rebinding changes them, and readable at the window scale.
-- Load a weapon from the open drawer by keyboard. Decide first: the drawer does not pause the game (`adr-lw31`), so which keys does it use, and does it pause?
-- Escape closes the drawer. With a pause key (`lw005`), Escape pauses only when no drawer is open.
-
 ### lw005. Death, restart and pause (priority 2)
 
 The kit app flow (`AppFlowPlugin`, `state_root`, `PauseDialog`) works, and Jet uses all of it (`games/jet/src/flow.rs`). Today Long Way starts in `Playing` (`main.rs`), has no pause key, and at 0 HP the player stays alive and damage stops (`hp.rs`).
 - Death: the player plays `Die`, the game goes to `GameOver`, and a restart resets the maps, enemies, pickups, HP, energy and active weapons.
 - The content of the title and game over screens.
-- A pause key and the content of the pause dialog.
+- A pause key and the content of the pause dialog. Escape closes an open weapon drawer (`adr-lw45`), so a pause on Escape acts only when no drawer is open.
 
 ### lw004. Combat: next features (priority 3)
 

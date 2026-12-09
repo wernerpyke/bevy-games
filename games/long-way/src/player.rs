@@ -150,7 +150,7 @@ fn key_direction(keys: &ButtonInput<KeyCode>) -> Vec2 {
 }
 
 /// The way the arrow keys walk the player: none while the weapon drawer is open, because the arrows move its highlight
-/// then (`lw003`).
+/// then (`adr-lw45`).
 fn walk_direction(keys: &ButtonInput<KeyCode>, drawer: &DrawerState) -> Vec2 {
     if drawer.is_open() {
         Vec2::ZERO

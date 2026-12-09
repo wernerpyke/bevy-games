@@ -6,7 +6,7 @@ Open items for the shared code (`crates/game-kit/`). The rules for all roadmaps 
 
 ### gk004. One input layer (priority 2)
 
-Goal: no game reads `KeyCode` or mouse buttons directly. Today all three games do: Long Way in `player.rs` and `hud.rs`, R-Town in `input.rs` (`PlayerInput`, `adr-x22`), Jet in `input.rs` and `flow.rs`. The kit has the mouse part (`pointer.rs`, `WorldClick`, `adr-x42`). Long Way keyboard play (`lw003`) builds on this item.
+Goal: no game reads `KeyCode` or mouse buttons directly. Today all three games do: Long Way in `player.rs`, `hud.rs` and `weapon_menu.rs`, R-Town in `input.rs` (`PlayerInput`, `adr-x22`), Jet in `input.rs` and `flow.rs`. The kit has the mouse part (`pointer.rs`, `WorldClick`, `adr-x42`). Long Way keeps its keys in `WEAPON_KEYS` (`hud.rs`) and the drawer keys in `weapon_menu.rs`. Its HUD key labels read `WEAPON_KEYS`, so they follow when this item replaces the table's source (`adr-lw45`).
 
 Considerations: named actions with default bindings that a game can override, later rebinding and gamepads; keyboard and mouse write the same state, and the last device wins; the script runner writes into `ButtonInput` and must keep working. Game actions and key rules stay in the game (`adr-x12`). Touch and browser key handling wait for the web build (`ws001`).
 
