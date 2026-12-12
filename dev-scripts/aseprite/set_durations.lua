@@ -7,8 +7,10 @@
 --
 --   tags:  comma separated tag names, or "all" for every frame of the file
 --   ms:    new duration in milliseconds, for every frame of those tags
+--   total: instead of ms: the length of one play of each tag in milliseconds, spread over its frames in whole
+--          milliseconds (500 over 6 frames gives 83 83 84 83 83 84). Not with tags=all.
 --   apply: 1 saves the file (to out=, default the input file). Anything else is a dry run.
--- A frame in two named tags gets the same value from either. A tag name that does not exist is an error.
+-- A frame in two named tags gets the value of the last of them. A tag name that does not exist is an error.
 local spr = app.sprite
 if not spr then
   print("✗ No sprite open")
@@ -16,16 +18,18 @@ if not spr then
 end
 
 local ms = tonumber(app.params["ms"])
+local total = tonumber(app.params["total"])
 local tag_param = app.params["tags"]
-if not ms or ms <= 0 or not tag_param then
-  print("✗ Usage: set_durations <file> tags=<a,b|all> ms=<milliseconds> [apply=1] [out=<file>]")
+if (not ms) == (not total) or (ms and ms <= 0) or (total and total <= 0) or not tag_param
+  or (total and tag_param == "all") then
+  print("✗ Usage: set_durations <file> tags=<a,b|all> ms=<milliseconds> | total=<milliseconds> [apply=1] [out=<file>]")
   return
 end
 
-local frames = {}
+local target = {}
 if tag_param == "all" then
   for n = 1, #spr.frames do
-    frames[n] = true
+    target[n] = ms
   end
 else
   for name in tag_param:gmatch("[^,]+") do
@@ -33,8 +37,19 @@ else
     for _, tag in ipairs(spr.tags) do
       if tag.name == name then
         found = true
-        for n = tag.fromFrame.frameNumber, tag.toFrame.frameNumber do
-          frames[n] = true
+        local first, last = tag.fromFrame.frameNumber, tag.toFrame.frameNumber
+        local count = last - first + 1
+        for n = first, last do
+          if total then
+            local i = n - first
+            target[n] = (total * (i + 1)) // count - (total * i) // count
+          else
+            target[n] = ms
+          end
+        end
+        if total and total // count < 1 then
+          print(string.format("✗ %s: %d ms is too short for %d frames", name, total, count))
+          return
         end
       end
     end
@@ -47,18 +62,18 @@ end
 
 local changed = 0
 for n = 1, #spr.frames do
-  if frames[n] then
+  if target[n] then
     local before = math.floor(spr.frames[n].duration * 1000 + 0.5)
-    if before ~= ms then
-      print(string.format("  frame %d: %d ms -> %d ms", n, before, ms))
-      spr.frames[n].duration = ms / 1000
+    if before ~= target[n] then
+      print(string.format("  frame %d: %d ms -> %d ms", n, before, target[n]))
+      spr.frames[n].duration = target[n] / 1000
       changed = changed + 1
     end
   end
 end
 
 if changed == 0 then
-  print(string.format("✓ Nothing to change, every selected frame is already %d ms", ms))
+  print("✓ Nothing to change, every selected frame already has its duration")
   return
 end
 if app.params["apply"] ~= "1" then
@@ -67,4 +82,4 @@ if app.params["apply"] ~= "1" then
 end
 local path = app.params["out"] or spr.filename
 spr:saveAs(path)
-print(string.format("✓ Set %d frames to %d ms, saved %s", changed, ms, path))
+print(string.format("✓ Set %d frames, saved %s", changed, path))

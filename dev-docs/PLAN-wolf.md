@@ -21,8 +21,9 @@ Design decision: `adr-lw46` in `games/long-way/docs/adr.md`.
 ## Art
 
 - Done: `characters/wolf.aseprite` is copied and resized to the player's size: 40x56 canvas, body about 31x50 (`art-pipeline.md`).
-- Later: the user decides the palette.
-- To do: rename the `Damage` tag to `Hurt`, to match the other enemies.
+- Done: on the game palette (black, white, pink, red, blue; no colour added). `Emerge` and `Die` fade with see-through black and white.
+- Done: the `Damage` tag is renamed to `Hurt`, to match the other enemies.
+- Done: frame durations match the phases. `Idle` loops twice in its 1 s (125 ms frames). `Attack` loops 4 times in the 2 s beam (83 or 84 ms frames). `Move_*` is 200 ms, `Die` 150 ms, `Emerge` and `Hurt` 100 ms. If a phase length changes, change the durations too (`adr-a6`). The code must not set an animation speed.
 - The beam has no art file: it is drawn in code (see "Beam" above).
 
 ## Still open (choose during the work)
@@ -32,7 +33,7 @@ Design decision: `adr-lw46` in `games/long-way/docs/adr.md`.
 
 ## Steps
 
-1. The user reviews `wolf.aseprite`. Then rename the `Damage` tag to `Hurt`.
+1. Done: art reviewed, on the game palette, `Hurt` tag, frame durations.
 2. Code in `wolf.rs`: marker, state loop (plain Rust rules with unit tests), movement with the kit `Mover` and a wolf strategy, beam, damage. Then a scripted run with `--debug`.
 3. Docs: values row and wolf section in `enemies.md`, marker in `maps.md`, tags in `art-tags.md`.
 4. Commit (only after you confirm).
