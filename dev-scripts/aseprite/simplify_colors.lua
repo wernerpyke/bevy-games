@@ -12,8 +12,9 @@
 --          nearest step instead.
 --   cut:   hex alpha. A pixel below it becomes transparent (default 80, half opaque).
 --   sat:   a pixel whose highest and lowest RGB channel differ by more than this is a colour, and goes to the nearest
---          kept colour. Any other pixel is a grey, and goes to black if its brightness is below half, otherwise white
---          (default 60). Black and white must be in keep.
+--          kept colour. Any other pixel is a grey, and goes to the nearest kept grey (a kept colour that is not a
+--          colour by the same test); with only black and white kept, that is black below half brightness, otherwise
+--          white (default 60). Black and white must be in keep.
 local spr = app.sprite
 local p = app.params
 if not spr or not p["tags"] or not p["keep"] then
@@ -86,17 +87,20 @@ for _, cel in ipairs(spr.cels) do
   end
 end
 
+local function is_colour(r, g, b)
+  return math.max(r, g, b) - math.min(r, g, b) > sat
+end
+
 local function target_rgb(r, g, b)
-  if math.max(r, g, b) - math.min(r, g, b) > sat then
-    local best, best_d = nil, math.huge
-    for _, k in ipairs(keep) do
+  local colour = is_colour(r, g, b)
+  local best, best_d = nil, math.huge
+  for _, k in ipairs(keep) do
+    if colour or not is_colour(k.r, k.g, k.b) then
       local d = (r - k.r) ^ 2 + (g - k.g) ^ 2 + (b - k.b) ^ 2
       if d < best_d then best, best_d = k, d end
     end
-    return best.r, best.g, best.b
   end
-  if 0.299 * r + 0.587 * g + 0.114 * b < 128 then return 0, 0, 0 end
-  return 255, 255, 255
+  return best.r, best.g, best.b
 end
 
 local function target_alpha(a)

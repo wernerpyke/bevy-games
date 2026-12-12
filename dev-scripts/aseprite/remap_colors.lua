@@ -5,7 +5,7 @@
 -- Usage (see dev-scripts/aseprite.sh):
 --   ./dev-scripts/aseprite.sh remap_colors <file.aseprite> map=080d16:1b141c,4b6396:425faa [tags=Idle] [layer=art] [apply=1] [out=<file>]
 --
---   map:   comma separated from:to pairs of RRGGBB hex colours. Alpha is kept.
+--   map:   comma separated from:to pairs of hex colours: RRGGBB to RRGGBB keeps the alpha, RRGGBB to RRGGBBAA sets it.
 --   tags:  optional, comma separated tags: change only the cels in their frames.
 --   layer: optional, change only the cels of this layer.
 --   apply: 1 saves the file (to out=, default the input file). Anything else is a dry run.
@@ -26,7 +26,11 @@ local function parse(h)
 end
 
 local map, counts = {}, {}
-for from, to in string.gmatch(map_param, "(%x%x%x%x%x%x):(%x%x%x%x%x%x)") do
+for from, to in string.gmatch(map_param, "(%x%x%x%x%x%x):(%x+)") do
+  if #to ~= 6 and #to ~= 8 then
+    print("✗ " .. from .. ":" .. to .. ": the new colour must be RRGGBB or RRGGBBAA")
+    return
+  end
   map[from:lower()] = to:lower()
   counts[from:lower()] = 0
 end
@@ -80,7 +84,8 @@ for _, cel in ipairs(spr.cels) do
         if to then
           counts[key] = counts[key] + 1
           local r, g, b = parse(to)
-          it(app.pixelColor.rgba(r, g, b, a))
+          local na = #to == 8 and tonumber(to:sub(7, 8), 16) or a
+          it(app.pixelColor.rgba(r, g, b, na))
         else
           untouched[key] = (untouched[key] or 0) + 1
         end
