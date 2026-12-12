@@ -40,6 +40,7 @@ Back to front:
 | Background | sprite z | `BACKGROUND_Z` |
 | Background tile images | sprite z | `BACKGROUND_TILES_Z` plus `BACKGROUND_TILE_Z_STEP` per image |
 | Map edge on the ground | sprite z | `EDGE_GROUND_Z` (`adr-x51`) |
+| Ground effect (a beam on the ground, under every world sprite) | sprite z | `GROUND_EFFECT_Z`, parts `+ GROUND_EFFECT_PART_STEP` each |
 | Grid debug | sprite z | `GRID_DEBUG_Z` |
 | World | sprite z within `WORLD_HALF_BAND` of 0 | features and characters, sorted together |
 | Map edge as a canopy | sprite z | `EDGE_CANOPY_Z` (`adr-x51`) |

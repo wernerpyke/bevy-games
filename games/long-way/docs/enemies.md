@@ -1,6 +1,6 @@
 # Enemies
 
-What each enemy does, its values and how the weapons affect it. Decisions: `adr-lw29` (ghost), `adr-lw32` (enemy hit points), `adr-lw41` (volcano), `adr-lw42` (no friendly fire). Balance rules: `balance.md`. Map markers: `maps.md`. Art tags: `art-tags.md`. Code: `ghost.rs`, `volcano.rs`, `enemy_hp.rs`.
+What each enemy does, its values and how the weapons affect it. Decisions: `adr-lw29` (ghost), `adr-lw32` (enemy hit points), `adr-lw41` (volcano), `adr-lw42` (no friendly fire), `adr-lw46` (wolf), `adr-lw47` (the player is a solid body). Balance rules: `balance.md`. Map markers: `maps.md`. Art tags: `art-tags.md`. Code: `ghost.rs`, `volcano.rs`, `wolf.rs`, `enemy_hp.rs`.
 
 ## How an enemy works
 
@@ -23,6 +23,7 @@ These rules apply to every enemy.
 |---|---|---|---|---|---|---|---|
 | Ghost | `!` | 100 (`HIT_POINTS`) | 90 px/s (0.3 × the player), kit strategy from the legend | Touch: plays `Attack`, then dies | 1 HP per touch, once | Own `Hurt` frames | In the game since 2026-11-09 |
 | Volcano | `^` | 300 (`HIT_POINTS`, placeholder: no weapon damages it yet) | Does not move | Two rolling shots per `Attack` loop | 1 HP per shot that touches | Own `Hurt` frames, played on an interrupt | Shots since 2026-11-23, weapon reactions since 2026-11-25 |
+| Wolf | `&` | 300 (`HIT_POINTS`, placeholder: more than the ghost) | 45 px/s (0.15 x the player, placeholder: slower than the ghost) to a random place within `radius` | A beam across its map, 2 s, after 1 s of `Idle` | 1 HP once per beam that touches | Own `Hurt` frames | In the game since 2026-12-12 |
 
 ## Ghost
 
@@ -68,6 +69,28 @@ These rules apply to every enemy.
 
 **Not needed yet** (the user, 2026-11-26): how it dies. No current weapon can kill it, and it has no `Die` tag. Decide it with the first weapon that damages it, together with how such a hit shows: it has no `HurtFrames`, so a damaging hit flashes the colour.
 
+## Wolf
+
+`wolf.rs`, `characters/wolf.aseprite`, `adr-lw46`, `adr-lw47`. Test map: map 4.
+
+**Design.** A slow, high-danger enemy. Its beam covers a whole row or column of the map. The user's design (2026-12-12).
+
+**Behaviour.**
+- The marker puts its feet at the middle of its cell, on whole pixels. `Emerge` plays once.
+- Then it loops: `Idle` for 1 s (`IDLE_SECS`, the only warning), a beam for 2 s (`BEAM_SECS`) while `Attack` loops, a walk, then `Idle` again. A phase that runs over its time carries the rest into the next.
+- The walk goes to a random place within `radius` (legend, default 384 px) of where it stands, inside its map and 12 px from its edge, that the nav grid can reach (kit `pick_target`). It uses the `Move_*` tag of the way it walks. With no such place it stays and idles again. A walk that has not arrived after 12 s (`WALK_MAX_SECS`) ends where it is.
+- The beam is horizontal or vertical at random (`GameRng`). It runs through the middle of the body (25 px above the feet) across the wolf's whole map, and is one cell (64 px) thick. It grows in 0.2 s at the start and shrinks in 0.2 s at the end; its inner stripes pulse. It passes through everything. It lies on the ground under every world sprite (`GROUND_EFFECT_Z`), the player and the wolf too.
+- The outer stripe, as drawn now, is the area that hurts: when it overlaps the player's hit box the player loses 1 HP (`BEAM_DAMAGE`), once per beam.
+- Its body blocks the player and the player's body blocks it (kit `SolidBody`, `adr-x68`, `adr-lw47`). Touching it does not hurt.
+- A damaging hit plays `Hurt` once in place of the current tag, unless it emerges or dies. The phase goes on: a hit never delays or ends the beam.
+- At 0 HP it loses its beam, its body and its hit box, plays `Die` and is removed.
+
+**Body.** Drawn at 1x (40x56 canvas), the player's size. Blocked base 24 px wide, from 2 px below the feet to 10 px above, grown by the player's half width. Hit box 26 x 48 px, standing on the feet (`HIT_BOX`).
+
+**Weapons.** Every energy damages it in full and none pushes it, with no interrupt. With push 0 the ice ring never pins, so never stuns it.
+
+**Not seen yet** (2026-12-12): a wolf that walks into a standing player (the kit test covers a mover stopped by a body), and two wolves that meet.
+
 ## Reactions to weapon energy
 
 Each enemy kind reacts to each weapon energy in its own way (`adr-lw43`). The energy decides, not the weapon: every red weapon is treated the same, and so is every blue weapon.
@@ -85,6 +108,7 @@ How often an enemy is interrupted, and how far it is pushed, follow from the wea
 |---|---|---|---|---|---|
 | Ghost | Hit: damage 1, push 1 | Hit: damage 1, push 1 | Hit: damage 1, push 1 | Hit: damage 1, push 1 | In the game |
 | Volcano | Hit: damage 0, push 0 (touched, no effect) | Hit: damage 0, push 0, **interrupt** (`Hurt`, then `Attack` from frame 1) | Hit: damage 1, push 0 (placeholder) | Hit: damage 1, push 0 (placeholder) | In the game |
+| Wolf | Hit: damage 1, push 0 | Hit: damage 1, push 0 | Hit: damage 1, push 0 | Hit: damage 1, push 0 | In the game (placeholders) |
 | Volcano shot | `PassThrough` | Hit: damage 0, push 8 (`SHOT_BLUE_PUSH`, a tuning value); a push also turns it, so it glances off (`Deflects`) | Hit: damage 1, push 1 (placeholder) | Hit: damage 1, push 1 (placeholder) | In the game |
 
 **Tuning target, volcano shot:** under the tornado, the shot holds at the outer rim while the player stands still (some jitter is fine), and the tornado carries it while the player walks.
@@ -114,12 +138,12 @@ Two different things. Do not use one for the other.
 
 Weapon values are in `weapons.md`. The balance rules in brackets keep these results true.
 
-| Weapon | Ghost (100 HP) | Volcano |
-|---|---|---|
-| Fire ring | Dies on the first tick, 100 (b1) | Touched, no effect |
-| Ice ring | Pushed to the edge for 50, 10 more if it walks in. One ring never kills (b3). A pinned ghost is stunned | Not moved and never stunned. Interrupted on every hit |
-| Tornado | 13 per tick, bumped back 40 px on every second tick. Dies after more than 60 % of the tornado's time in contact (b5). Gets through to a player who stands still (b7, b9) | Not moved. Interrupted on every tick |
-| Fireball | A direct hit (150) kills (b10). The blast (100) kills (b11) | The target when it is the nearest enemy (`adr-lw44`). Explodes on it with no effect |
+| Weapon | Ghost (100 HP) | Volcano | Wolf (300 HP) |
+|---|---|---|---|
+| Fire ring | Dies on the first tick, 100 (b1) | Touched, no effect | 100 per tick in contact; one ring gave one tick in a scripted run, so three rings kill it |
+| Ice ring | Pushed to the edge for 50, 10 more if it walks in. One ring never kills (b3). A pinned ghost is stunned | Not moved and never stunned. Interrupted on every hit | Damaged as the ghost, not moved and never stunned (not seen yet) |
+| Tornado | 13 per tick, bumped back 40 px on every second tick. Dies after more than 60 % of the tornado's time in contact (b5). Gets through to a player who stands still (b7, b9) | Not moved. Interrupted on every tick | 13 per tick, not bumped (not seen yet) |
+| Fireball | A direct hit (150) kills (b10). The blast (100) kills (b11) | The target when it is the nearest enemy (`adr-lw44`). Explodes on it with no effect | A direct hit 150, the blast 100 (not seen yet) |
 
 ## Add a new enemy kind
 
@@ -129,6 +153,7 @@ Weapon values are in `weapons.md`. The balance rules in brackets keep these resu
 4. Give it `EnemyHp::full(<its own HP>)`, also when no current weapon can hurt it, so a later weapon can. Do not change the ghost's HP or a weapon's damage to suit it (b1, b2).
 5. Write its `REACTIONS` table, one reaction per energy, and add its row to "Reactions to weapon energy". If it interrupts, handle `EnemyInterrupted` in its plugin.
 6. Hurt: add `HurtFrames` and a `Hurt` tag, or use the colour flash.
+   A body that blocks the player: a kit `SolidBody` of its base on the rows `BODY_BASE_BELOW` to `BODY_BASE_ABOVE`, grown by `PLAYER_HALF_WIDTH` (`adr-lw47`), as the wolf. A still enemy can use a `Blocker` instead, as the volcano.
 7. Its attacks hit only the player (b16): shots use `Projectile::without_targets()`, and touch readers filter on its own marker. Each shot carries `EnemyShot`, its own hit points and reaction table (`adr-lw44`).
 8. Check the "by hand" rules in `balance.md`: b2 (fire ring), b13 (fireball direct hit) and b16 (friendly fire).
 9. Add a row to "Values" and a column to "Against each weapon" here, its marker to `maps.md` and its tags to `art-tags.md`.

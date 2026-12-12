@@ -11,6 +11,8 @@ use crate::camera::CameraBounds;
 use crate::collision::{CollisionSettings, CollisionWorld, SlideAssist, move_feet};
 use crate::depth::DepthSort;
 use crate::nav::{NavGrid, NavSet};
+use crate::outline::Edge;
+use crate::solid_body::SolidBodies;
 
 /// Systems that choose goals run in this set, before the systems that follow them.
 #[derive(SystemSet, Debug, Hash, PartialEq, Eq, Clone)]
@@ -153,11 +155,13 @@ impl PathFollower {
 fn follow_goals(
     time: Res<Time>,
     world: Res<CollisionWorld>,
+    bodies: Option<Res<SolidBodies>>,
     settings: Res<CollisionSettings>,
     nav: Res<NavGrid>,
     bounds: Option<Res<CameraBounds>>,
     budget: Res<SearchBudget>,
     mut movers: Query<(
+        Entity,
         &mut Transform,
         &Mover,
         &DepthSort,
@@ -168,10 +172,11 @@ fn follow_goals(
         Has<Stunned>,
     )>,
     mut searches_left: Local<usize>,
+    mut others: Local<Vec<Edge>>,
 ) {
     let dt = time.delta_secs();
     *searches_left = budget.0;
-    for (mut transform, mover, sort, goal, mut state, mut follower, mut assist, stunned) in
+    for (entity, mut transform, mover, sort, goal, mut state, mut follower, mut assist, stunned) in
         &mut movers
     {
         if stunned {
@@ -232,13 +237,21 @@ fn follow_goals(
         let step_length = (mover.speed * dt).min(distance);
         let direction = to_next / distance.max(f32::EPSILON);
         let old = feet;
+        let edges = match &bodies {
+            Some(bodies) if bodies.has_body(entity) => {
+                bodies.edges_except(entity, &mut others);
+                others.as_slice()
+            }
+            Some(bodies) => bodies.edges(),
+            None => world.edges(),
+        };
         let mut new = move_feet(
             &settings,
             &mut assist,
             old,
             direction * step_length,
             dt,
-            world.edges(),
+            edges,
         );
         if let Some(bounds) = &bounds {
             let margin = Vec2::splat(mover.edge_margin);
@@ -537,5 +550,55 @@ mod tests {
             );
         }
         assert!(feet(&app, entity).distance(goal) <= 2.5);
+    }
+
+    fn app_with_bodies() -> App {
+        use crate::solid_body::{SolidBodySet, collect_bodies};
+        let mut app = app_with(&[]);
+        app.init_resource::<SolidBodies>()
+            .configure_sets(Update, SolidBodySet.before(FollowSet))
+            .add_systems(Update, collect_bodies.in_set(SolidBodySet));
+        app
+    }
+
+    #[test]
+    fn another_body_stops_a_mover_and_its_own_body_does_not() {
+        use crate::solid_body::SolidBody;
+        // The nav grid does not see a body, so the path runs straight through the wall body. A face 60 long with the
+        // walker in its middle is out of the slide range, so the walker stays at the face.
+        let mut app = app_with_bodies();
+        app.world_mut().spawn((
+            SolidBody(Rect::new(-10.0, -30.0, 10.0, 30.0)),
+            Transform::from_xyz(120.0, 60.0, 0.0),
+        ));
+        let blocked = spawn(
+            &mut app,
+            Vec2::new(60.0, 60.0),
+            Some(Vec2::new(180.0, 60.0)),
+        );
+        // Its own body starts on its feet line: without skipping it, each step would stop at that edge.
+        let free = spawn(
+            &mut app,
+            Vec2::new(60.0, 160.0),
+            Some(Vec2::new(180.0, 160.0)),
+        );
+        app.world_mut()
+            .entity_mut(free)
+            .insert(SolidBody(Rect::new(0.0, -4.0, 10.0, 4.0)));
+        for frame in 0..300 {
+            app.update();
+            let at = feet(&app, blocked);
+            assert!(at.x <= 110.0 + 1e-3, "frame {frame}: past the face, {at}");
+        }
+        assert!(
+            (feet(&app, blocked).x - 110.0).abs() < 1e-3,
+            "{}",
+            feet(&app, blocked)
+        );
+        assert!(
+            feet(&app, free).distance(Vec2::new(180.0, 160.0)) <= 2.5,
+            "{}",
+            feet(&app, free)
+        );
     }
 }

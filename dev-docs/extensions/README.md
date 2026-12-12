@@ -29,6 +29,7 @@ Read this before you write game code for movement, draw order, collision, maps, 
 | A debug drawing covers the HUD | A sprite on `FEATURE_DEBUG_Z` or `MOVEMENT_DEBUG_Z`, not a gizmo |
 | The map edge hides the character | `EDGE_GROUND_Z` or `EDGE_CANOPY_Z` (`adr-x51`) |
 | The player walks through an object, or hits an invisible wall after a map change | `Blocker`, and a collision rebuild in `MapHooks.rebuild` |
+| The player walks through a character that moves, or a character walks through the player | `SolidBody` (`solid_body.rs`, `adr-x68`): the player's walk reads `SolidBodies` |
 | The player sticks on corners | `CollisionPlugin { allow_sliding }`, `SlideTuning`, `SlideAssist` (`collision.rs`) |
 | Gaps or wrong blocked areas between neighbours | `groups.rs`, `group_or_alone` |
 | A body overlaps the side of an object it stops at | `collision::grow_sideways` by the body half width |
@@ -62,7 +63,7 @@ Read this before you write game code for movement, draw order, collision, maps, 
 
 | Extension | What it gives | Code today | ADRs |
 |---|---|---|---|
-| [collision.md](collision.md) | Feet-point collision, merged outlines, forgiving sliding | `game-kit` `collision.rs`, `outline.rs` | x4, x10 (lw1, lw13 for Long Way) |
+| [collision.md](collision.md) | Feet-point collision, merged outlines, forgiving sliding, moving solid bodies | `game-kit` `collision.rs`, `outline.rs`, `solid_body.rs` | x4, x10, x68 (lw1, lw13 for Long Way) |
 | [collision-research.md](collision-research.md) | Approaches compared, why outlines | none | lw1, x10 |
 | [draw-order.md](draw-order.md) | Depth sort by feet, named layers | `game-kit` `depth.rs`, `layers.rs` | x2, x9 (lw12 for Long Way) |
 | [map-files.md](map-files.md) | Text map format and parser contract, exits and entries | `game-kit` `map.rs`, `map_areas.rs`, `map_links.rs`, `map_edge.rs`, `map_background.rs` | lw8, x11, x18, x30 |

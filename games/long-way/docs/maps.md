@@ -3,7 +3,7 @@
 How to write a map file for Long Way. The file format itself is the [map files extension](../../../dev-docs/extensions/map-files.md). This page covers what Long Way adds: the kinds, sizes, files and checks.
 
 - Files are in `games/long-way/assets/maps/`. The current map is `1.txt`, a 10 by 10 cell map.
-- The game registers all three maps (`MAPS` in `src/map.rs`, ids `1`, `2`, `3`) and starts in map 1. Add a map there and in the legend list. `rust.sh run long-way 2.txt` starts in map 2 at its `@`. The name list is set in `src/map.rs` (`MAP_NAME` and `MAP_SOURCE`), which also lists the kind names. After you edit the file, rebuild the game.
+- The game registers four maps (`MAPS` in `src/map.rs`, ids `1` to `4`; map 4 is a test field for the wolf, reached only with `rust.sh run long-way 4`) and starts in map 1. Add a map there and in the legend list. `rust.sh run long-way 2.txt` starts in map 2 at its `@`. The name list is set in `src/map.rs` (`MAP_NAME` and `MAP_SOURCE`), which also lists the kind names. After you edit the file, rebuild the game.
 - The file uses `origin: bottom-left`, so the row labels in the file are the same numbers as the F3 grid. Press F3 to show the grid with cell numbers.
 - Cell size is 64 pixels (`CELL_SIZE` in `camera.rs`). The map files do not say it (`adr-x64`).
 - Cell (0, 0) is the fixed world position `MAP_ORIGIN` in `camera.rs` (-1024, -576). The view is 8 by 8 cells (`adr-lw17`). A map larger than 8 cells scrolls (`adr-lw16`), and a smaller one is centred. The size is read from the file, so you can change it freely. The player starts at the `player_start` marker (`adr-lw19`).
@@ -19,6 +19,7 @@ Long Way leaves a map by touching a marker (`adr-lw21`, `adr-x33`, rule 24 of th
 | 1 | `"M": marker_red exit_to=3` | map 3 |
 | 2 | `"m": marker exit_to=3` | map 3 |
 | 3 | none | no way out |
+| 4 | none | no way out (a test map) |
 
 - Touching means the feet reach the touch area of the marker: its blocked area plus 2 pixels (`TOUCH_MARGIN`), made twice as wide and high around the same centre (`TOUCH_SCALE`, both in `markers.rs`). That is 52 by 44 pixels. The screen fades, the target map loads, and the player stands on its `@` with the same facing as before (`dev-docs/extensions/map-transitions.md`).
 - Every map needs exactly one `@`, because a marker may lead to it. The game stops at start if a link names an unknown map or a map without one `@`.
@@ -28,7 +29,7 @@ Long Way leaves a map by touching a marker (`adr-lw21`, `adr-x33`, rule 24 of th
 
 ## Map edges
 
-All three maps say `".": edge` (`adr-lw40`, "Map edges" in the [map files extension](../../../dev-docs/extensions/map-files.md)). A `.` is the edge of the map and a blank is free space. The edge is drawn on the ground in smooth mode and blocks its opaque half.
+All four maps say `".": edge` (`adr-lw40`, "Map edges" in the [map files extension](../../../dev-docs/extensions/map-files.md)). A `.` is the edge of the map and a blank is free space. The edge is drawn on the ground in smooth mode and blocks its opaque half.
 
 - Draw the edge at least two cells thick wherever free space is on both sides of it. A wall one cell thick is a load error.
 - Draw footprint cells inside the map with blanks. A `.` there is an edge cell.
@@ -50,6 +51,7 @@ All three maps say `".": edge` (`adr-lw40`, "Map edges" in the [map files extens
 | `energy_blue`, `energy_red`, `energy_violet`, `energy_black` | `pickups/pickups.aseprite` | Pickups, legend digits `1` to `4`. Drawn at a quarter of the art size (16x24), standing on the bottom of their cell. They do not block. Touching its box (52 wide, 64 high, centred on its base: 32 pixels below it and above it) collects the pickup and adds 1 to its count in the `Inventory` (`adr-lw27`). They come back when the map loads again. |
 | `spawn_ghost` | `characters/ghost.aseprite` | An enemy marker, legend character `!`. The ghost stands at the middle of its cell. The entry needs a strategy: `strategy=sentry radius=<px> sight=<px>`, `patrol radius=<px>` or `pursue`. It patrols within `radius` pixels of its cell until it sees the player within `sight` pixels, then chases. A bad entry is logged with its map and line and the ghost is skipped. Map 1 and map 2 have ghosts. Behaviour and values: [enemies.md](enemies.md). |
 | `spawn_volcano` | `characters/volcano.aseprite` | An enemy marker, legend character `^`. No parameters. The bottom of its body is 1 px above the bottom of its cell. It covers about 2 cells across and reaches into the row above, and its base blocks the player. Give it about 5 cells of open ground: blocked areas and the map edge remove its shots early. Map 3 has one. Behaviour and values: [enemies.md](enemies.md). |
+| `spawn_wolf` | `characters/wolf.aseprite` | An enemy marker, legend character `&`. Optional `radius=<px>`: how far it may walk from where it stands, 384 (6 cells) when left out; a radius that is not a number above 0 is logged with its map and line and the wolf is skipped. Its feet are at the middle of its cell. Its beam crosses the whole map, so give the player room to step out of a row and a column. Map 4 has one. Behaviour and values: [enemies.md](enemies.md). |
 | `player_start` | none | A marker. The player starts at the centre of its cell (`adr-lw19`), and arrives there from another map (`adr-lw21`). It blocks nothing. Write it `"@"` in the legend. |
 
 `draw` (rock size in pixels, a multiple of 32, default 128) applies to rocks only. `jitter` also shifts trees.

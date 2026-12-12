@@ -18,6 +18,7 @@ mod trees;
 mod volcano;
 mod weapon_menu;
 mod weapons;
+mod wolf;
 
 #[cfg(test)]
 mod test_util;
@@ -48,6 +49,7 @@ fn main() {
             enemy_hp::EnemyHpPlugin,
             ghost::GhostPlugin,
             volcano::VolcanoPlugin,
+            wolf::WolfPlugin,
         ))
         .add_plugins((
             game_kit::camera::PixelCameraPlugin {

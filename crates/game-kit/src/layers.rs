@@ -9,6 +9,7 @@
 //! | Background | sprite z | `BACKGROUND_Z` |
 //! | Background tile images | sprite z | `BACKGROUND_TILES_Z` plus `BACKGROUND_TILE_Z_STEP` per image |
 //! | Map edge on the ground (one of the two edge layers) | sprite z | `EDGE_GROUND_Z`, half-size pieces `+ EDGE_HALF_Z_OFFSET` |
+//! | Ground effect (a beam on the ground) | sprite z | `GROUND_EFFECT_Z` plus `GROUND_EFFECT_PART_STEP` per part |
 //! | Grid debug | sprite z | `GRID_DEBUG_Z` |
 //! | World | sprite z | within `WORLD_HALF_BAND` of 0, set by `depth.rs` from the feet |
 //! | Map edge as a canopy (the other edge layer) | sprite z | `EDGE_CANOPY_Z`, half-size pieces `+ EDGE_HALF_Z_OFFSET` |
@@ -39,6 +40,12 @@ pub const EDGE_CANOPY_Z: f32 = 150.0;
 /// frame of its cell.
 pub const EDGE_HALF_Z_OFFSET: f32 = 1.0;
 pub const BACKGROUND_TILES_MAX: usize = 100_000;
+/// An effect that lies on the ground, under every world sprite and over the ground edge, such as a beam across the map.
+/// Its parts (stripes) are at `GROUND_EFFECT_Z` plus `GROUND_EFFECT_PART_STEP` per part, each above the one before.
+pub const GROUND_EFFECT_Z: f32 = -250.0;
+pub const GROUND_EFFECT_PART_STEP: f32 = 0.01;
+/// The most parts one ground effect may have.
+pub const GROUND_EFFECT_PARTS_MAX: usize = 100;
 /// The F3 grid lines and their numbers.
 pub const GRID_DEBUG_Z: f32 = -200.0;
 /// The world layer spans z from `-WORLD_HALF_BAND` to `WORLD_HALF_BAND`. With `depth.rs` at 0.001 per unit of
@@ -73,6 +80,10 @@ const _: () = {
     assert!(WORLD_HALF_BAND < FEATURE_DEBUG_Z);
     assert!(
         BACKGROUND_TILES_Z + BACKGROUND_TILES_MAX as f32 * BACKGROUND_TILE_Z_STEP < EDGE_GROUND_Z
+    );
+    assert!(EDGE_GROUND_Z + EDGE_HALF_Z_OFFSET < GROUND_EFFECT_Z);
+    assert!(
+        GROUND_EFFECT_Z + GROUND_EFFECT_PARTS_MAX as f32 * GROUND_EFFECT_PART_STEP < GRID_DEBUG_Z
     );
     assert!(EDGE_GROUND_Z + EDGE_HALF_Z_OFFSET < GRID_DEBUG_Z);
     assert!(

@@ -10,6 +10,13 @@ pub const PLAYER_HALF_WIDTH: f32 = 14.0;
 pub const PLAYER_FEET_OFFSET: f32 = 56.0;
 /// Height of the Hunter's body above the feet (hat top at about y 70 of 128 in `player.aseprite`). The feet stop this far below the top of the map, so the body is not cut off where the camera stops.
 pub const PLAYER_BODY_HEIGHT: f32 = 50.0;
+/// Half the width of the base of an enemy that walks into the player's solid body (`SolidBody`, `adr-x68`): the wolf.
+/// A body has one area for every walker, so the player's body is grown by this, and a narrower walker (a ghost) stops a
+/// few pixels early.
+pub const ENEMY_HALF_WIDTH: f32 = 12.0;
+/// The base of a body that blocks: from 2 px below the feet to 10 px above. Walkers pass behind what is higher.
+pub const BODY_BASE_BELOW: f32 = 2.0;
+pub const BODY_BASE_ABOVE: f32 = 10.0;
 
 /// How much of the tree's bottom the player may not enter when walking down from above, as a fraction of the tree height.
 const BLOCKED_BOTTOM: f32 = 0.1;

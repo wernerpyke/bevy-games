@@ -26,6 +26,10 @@ const MAPS: &[MapSource] = &[
         id: "3",
         file: "assets/maps/3.txt",
     },
+    MapSource {
+        id: "4",
+        file: "assets/maps/4.txt",
+    },
 ];
 
 /// The legend names the parser accepts.
@@ -49,6 +53,7 @@ const KIND_NAMES: &[&str] = &[
     "energy_black",
     "spawn_ghost",
     "spawn_volcano",
+    "spawn_wolf",
     PLAYER_START,
 ];
 
@@ -137,6 +142,7 @@ fn load_hook(
     crate::pickups::spawn_pickups(&mut commands, &server, map, &load);
     crate::ghost::spawn_ghosts(&mut commands, &server, map, &load);
     crate::volcano::spawn_volcanoes(&mut commands, &server, map, &load);
+    crate::wolf::spawn_wolves(&mut commands, &server, map, &load);
 }
 
 /// Runs on `ReloadMap` (F1, sent by the kit): reads the current map file again and loads it again. A file with an
@@ -248,6 +254,9 @@ pub enum Kind {
     /// Where a volcano is placed when the map loads (`volcano.rs`). The marker has no art and blocks nothing; the volcano
     /// it places has its own blocker.
     SpawnVolcano,
+    /// Where a wolf is placed when the map loads (`wolf.rs`). The marker has no art and blocks nothing; the wolf it
+    /// places has its own solid body.
+    SpawnWolf,
     /// Where the player starts. It has no art and blocks nothing.
     PlayerStart,
 }
@@ -286,7 +295,7 @@ impl Kind {
     pub fn is_marker(self) -> bool {
         matches!(
             self,
-            Kind::PlayerStart | Kind::SpawnGhost | Kind::SpawnVolcano
+            Kind::PlayerStart | Kind::SpawnGhost | Kind::SpawnVolcano | Kind::SpawnWolf
         )
     }
 
@@ -311,6 +320,7 @@ impl Kind {
             "energy_black" => Some(Kind::EnergyBlack),
             "spawn_ghost" => Some(Kind::SpawnGhost),
             "spawn_volcano" => Some(Kind::SpawnVolcano),
+            "spawn_wolf" => Some(Kind::SpawnWolf),
             PLAYER_START => Some(Kind::PlayerStart),
             _ => None,
         }

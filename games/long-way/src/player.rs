@@ -2,11 +2,14 @@ use bevy::prelude::*;
 use bevy_aseprite_ultra::prelude::*;
 
 use crate::camera::MAP_ORIGIN;
-use crate::collision::{PLAYER_BODY_HEIGHT, PLAYER_FEET_OFFSET, PLAYER_HALF_WIDTH};
+use crate::collision::{
+    BODY_BASE_ABOVE, BODY_BASE_BELOW, ENEMY_HALF_WIDTH, PLAYER_BODY_HEIGHT, PLAYER_FEET_OFFSET,
+    PLAYER_HALF_WIDTH,
+};
 use crate::hp::{Hp, PlayerHurt};
 use crate::weapon_menu::DrawerState;
 use game_kit::animation::{View, play_if_changed, view_of};
-use game_kit::collision::{CollisionSettings, CollisionWorld, SlideAssist, move_feet};
+use game_kit::collision::{CollisionSettings, SlideAssist, grow_sideways, move_feet};
 use game_kit::depth::DepthSort;
 use game_kit::hitbox::HitBox;
 use game_kit::map::Facing as EntryFacing;
@@ -16,6 +19,7 @@ use game_kit::movement::{FollowSet, MoveGoal, MoveState, Mover, StrategySet};
 use game_kit::nav::{NavGrid, NavInset};
 use game_kit::outline::Edge;
 use game_kit::pointer::WorldClick;
+use game_kit::solid_body::{SolidBodies, SolidBody};
 
 /// Walk speed in art pixels per second.
 pub const WALK_SPEED: f32 = 300.0;
@@ -120,6 +124,16 @@ pub fn spawn_player(
         DepthSort {
             feet_offset: PLAYER_FEET_OFFSET,
         },
+        // An enemy that walks (the wolf) stops at the player's feet, as the player stops at its (`adr-x68`).
+        SolidBody(grow_sideways(
+            Rect::new(
+                -PLAYER_HALF_WIDTH,
+                -BODY_BASE_BELOW,
+                PLAYER_HALF_WIDTH,
+                BODY_BASE_ABOVE,
+            ),
+            ENEMY_HALF_WIDTH,
+        )),
         Mover::new(WALK_SPEED),
         KeyAssist::default(),
         Transform::from_translation(start.extend(0.0)),
@@ -176,24 +190,28 @@ fn stop_goal_on_keys(
 
 /// Walks the player the way the arrow keys point, with the collision and sliding rules of `move_feet`. It writes
 /// `MoveState` as the mover does, so `limit_player`, the animation and the aim of the weapons treat both walks the same.
+#[allow(clippy::too_many_arguments)]
 fn walk_by_keys(
     keys: Res<ButtonInput<KeyCode>>,
     drawer: Res<DrawerState>,
     time: Res<Time>,
     transition: Res<MapTransition>,
-    world: Res<CollisionWorld>,
+    bodies: Res<SolidBodies>,
     settings: Res<CollisionSettings>,
-    mut query: Query<(&mut Transform, &mut MoveState, &mut KeyAssist), With<Player>>,
+    mut query: Query<(Entity, &mut Transform, &mut MoveState, &mut KeyAssist), With<Player>>,
+    mut edges: Local<Vec<Edge>>,
 ) {
     let direction = walk_direction(&keys, &drawer);
     let locked = transition.locks_input();
-    for (mut transform, mut state, mut assist) in &mut query {
+    for (entity, mut transform, mut state, mut assist) in &mut query {
+        // Every body but the player's own: the world edges and the enemies' bodies (`adr-x68`).
+        bodies.edges_except(entity, &mut edges);
         walk_one(
             direction,
             locked,
             time.delta_secs(),
             &settings,
-            world.edges(),
+            &edges,
             &mut transform,
             &mut state,
             &mut assist.0,
@@ -426,6 +444,7 @@ pub fn arrive_player(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use game_kit::collision::CollisionWorld;
 
     fn app() -> (App, Entity) {
         let mut app = App::new();

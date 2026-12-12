@@ -68,7 +68,16 @@ impl Plugin for CollisionPlugin {
                 allow_sliding: self.allow_sliding,
                 slide: SlideTuning::for_cell_size(self.cell_size),
             })
-            .add_systems(PostStartup, rebuild_blockers);
+            .init_resource::<crate::solid_body::SolidBodies>()
+            .configure_sets(
+                Update,
+                crate::solid_body::SolidBodySet.before(crate::movement::FollowSet),
+            )
+            .add_systems(PostStartup, rebuild_blockers)
+            .add_systems(
+                Update,
+                crate::solid_body::collect_bodies.in_set(crate::solid_body::SolidBodySet),
+            );
     }
 }
 

@@ -26,15 +26,63 @@ Design decision: `adr-lw46` in `games/long-way/docs/adr.md`.
 - Done: frame durations match the phases. `Idle` loops twice in its 1 s (125 ms frames). `Attack` loops 4 times in the 2 s beam (83 or 84 ms frames). `Move_*` is 200 ms, `Die` 150 ms, `Emerge` and `Hurt` 100 ms. If a phase length changes, change the durations too (`adr-a6`). The code must not set an animation speed.
 - The beam has no art file: it is drawn in code (see "Beam" above).
 
-## Still open (choose during the work)
+## More answers (the user, 2026-12-12)
 
-- How far the random new location can be: anywhere on the map, or within a radius.
-- How each weapon energy affects the wolf, and whether a hit stops the beam.
+- **Walk:** to a random reachable place within a radius of where it stands now. Default 6 cells (384 px), set in the legend: `spawn_wolf radius=<px>`.
+- **Weapons:** every energy is `Hit { damage 1, push 0 }`, no interrupt. HP is a placeholder: 300.
+- **Hurt:** a damaging hit plays `Hurt` once in place of the current tag, then the current tag again. The phase timer keeps running, so a hit never delays or ends the beam, and the beam stays on during `Hurt`.
+- **Body:** the wolf's body blocks the player, also while it walks. This is a new kit feature (below).
+- Touching the wolf does not hurt the player. Only the beam does.
+
+## Kit feature: a moving solid body (`game-kit`)
+
+The kit can only block with areas fixed in the collision world (`Blocker`, `add_temporary`). Each change rebuilds the outline and the nav grid, so it cannot follow a moving body every frame.
+
+Proposed design:
+- A component `SolidBody(Rect)`: the area round the feet that the player's feet may not enter. Like `Blocker`, the game grows it by the player's half width (`grow_sideways`).
+- Each frame, after enemies move and before the player moves, the kit lists the bodies (`SolidBodies`, a resource) and makes the 4 edges of each rectangle.
+- The player's key walk and the kit `Mover` stop at these edges as well as at the world edges. A `Mover` that is itself a body skips its own edges.
+- The collision world and the nav grid do not change. A path is searched as if the body were not there. A mover that a body stops is stalled, and searches again (as today).
+- A body that moves onto the player leaves the player inside it. The player can walk out but not further in (the rule `crosses` already has: an edge stops only a move from its free side).
+- The player is a body too (the user, 2026-12-12, `adr-lw47`), so a walking wolf stops at the player.
+- Projectiles, sight and the beam ignore bodies.
+- Unit tests in the kit; ADR `adr-x68` in `EXTENSIONS-COLLISION.md`; `collision.md` and the symptom index updated.
+
+## Wolf code (`wolf.rs`)
+
+- Map: `Kind::SpawnWolf`, legend `&`, `spawn_wolf radius=<px>`. Feet at the middle of the cell.
+- Rules in plain Rust (unit tested): a phase `Emerging → Idle (1 s) → Beam (2 s) → Walking → Idle ...`. The beam axis is random (`GameRng`).
+- Walk: kit `Mover` at 45 px/s (a placeholder, half the ghost). On entering `Walking`, the kit's `pick_target` chooses a reachable place within the radius. At arrival, `Idle`. If no place is found, `Idle` again where it stands.
+- Animation from the phase: `Emerge`, `Idle`, `Attack`, `Move_*` by facing, `Hurt` once on a damaging hit, `Die`. No speed in code.
+- Beam: full row or column of the map through the body centre, 64 px thick. 3 or 4 stacked rectangles. They grow at the start, pulse, and shrink at the end. The drawn rectangle is the area that hurts: 1 HP once per beam when it overlaps the player's hit box.
+- Draw order: the beam is under every depth-sorted thing (trees, rocks, the player, the wolf) and over the ground, on a new Long Way layer between the ground edge and the debug grid. It cannot go over the player and under a tree at the same time, because the player and the trees sort together.
+- `EnemyHp::full(300)`, `REACTIONS`, `HurtFrames`, `HitBox`, `SolidBody`. Dies with `Die`, then is removed.
+- Test map: add one `&` to a map for the scripted runs. Which map, and where, is your choice.
 
 ## Steps
 
 1. Done: art reviewed, on the game palette, `Hurt` tag, frame durations.
-2. Code in `wolf.rs`: marker, state loop (plain Rust rules with unit tests), movement with the kit `Mover` and a wolf strategy, beam, damage. Then a scripted run with `--debug`.
-3. Docs: values row and wolf section in `enemies.md`, marker in `maps.md`, tags in `art-tags.md`.
-4. Commit (only after you confirm).
-5. Move lasting content into the game docs, then delete this plan.
+2. Done: kit `SolidBody` (`solid_body.rs`) with tests; the kit `Mover` and the Long Way key walk use it; the player is a body. `adr-x68`, `adr-lw47`, `collision.md`.
+3. Done: wolf (`wolf.rs`): map kind `spawn_wolf`, phase rules with tests, spawn, animation, walk, body. Test map 4.
+4. Done: beam drawn in code on the kit layer `GROUND_EFFECT_Z`, damage once per beam.
+5. Done: scripted runs in map 4 with `--debug` (beam, hit once, walk, the body stops the player, `Hurt`, `Die`) and in map 1 (ghosts still attack the player body). Lint and all tests pass.
+6. Done: `enemies.md`, `maps.md`, `art-tags.md`, `source-layout.md`, `draw-order.md`, `adr-lw46` amended.
+7. Done: committed and pushed (2026-12-12).
+8. Next (a fresh session): play testing in map 4 (`./dev-scripts/rust.sh run long-way 4`). Tune the placeholders below, and check the gaps on screen.
+9. Move lasting content into the game docs (most is there already: `enemies.md`, `adr-lw46`, `adr-lw47`, `adr-x68`), then delete this plan.
+
+## Play testing (next session)
+
+Placeholders to tune, all in `games/long-way/src/wolf.rs` unless named:
+
+- Walk speed: `SPEED_SHARE` 0.15 of the player's speed (45 px/s). Must stay slower than the ghost.
+- Hit points: `HIT_POINTS` 300. Must stay more than the ghost (100).
+- Walk radius: `DEFAULT_RADIUS` 384 (6 cells), or `radius=` in the map 4 legend.
+- Beam look: `STRIPES` (shares and colours), `PULSE_SHARE`, `PULSE_HZ`, `BEAM_GROW_SECS`.
+- Weapon reactions: `REACTIONS` (every energy: damage 1, push 0, no interrupt).
+- Phase times (`IDLE_SECS`, `BEAM_SECS`) are tied to the frame durations in `wolf.aseprite`: change both together.
+
+## Known gaps after the first code (2026-12-12)
+
+- Not seen on screen: a wolf that walks into a standing player, two wolves that meet, the ice ring, the tornado and the fireball on the wolf.
+- The collision debug overlay (F2) does not draw solid bodies.

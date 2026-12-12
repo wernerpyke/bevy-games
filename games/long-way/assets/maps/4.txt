@@ -1,0 +1,31 @@
+---
+map: 4
+origin: bottom-left
+size: 10x10
+background:
+  color: "#292829"
+  mode: random
+  fill: 0.2
+  jitter: 16
+  scale: 0.8
+  tiles: grass_0 grass_1 grass_2 grass_3 flowers_0 flowers_1
+legend:
+  ".": edge
+  "G": green_tree
+  "R": red_tree
+  "@": player_start
+  "2": energy_red
+  "&": spawn_wolf radius=384
+---
+   |0                  |
+   |0 1 2 3 4 5 6 7 8 9|
+ 9 |. . . . . . . . . .|
+ 8 |.                 .|
+ 7 |.     G       R   .|
+ 6 |.                 .|
+ 5 |.         &       .|
+ 4 |.                 .|
+ 3 |.   R       G     .|
+ 2 |.                 .|
+ 1 |. @   2 2         .|
+ 0 |. . . . . . . . . .|

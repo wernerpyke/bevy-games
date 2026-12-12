@@ -16,6 +16,7 @@ Feet-point collision against merged outlines, with forgiving sliding. Top-down g
 |---|---|---|
 | Outline: `build`, `Edge`, `Cluster` | `crates/game-kit/src/outline.rs` | Standalone, in the shared kit. |
 | `resolve`, `move_feet`, sliding, `CollisionPlugin`, `CollisionWorld`, `SlideAssist`, `Blocker`, `SlideTuning` | `crates/game-kit/src/collision.rs` | Shared. The actor size is not in the code: the game grows each blocked area before it adds it. |
+| `SolidBody`, `SolidBodies`, `SolidBodySet`, `collect_bodies`, `rect_edges` | `crates/game-kit/src/solid_body.rs` | Shared. Used by Long Way (the wolf and the player). |
 | `Trunk`, rock blocked areas | `games/long-way/src/collision.rs`, `rocks.rs` | No. Game specific (see the Long Way collision doc). |
 
 The shared code is in the `game-kit` crate (adr-x12). A game adds `Blocker(Rect)` components or calls `CollisionWorld::add_blocked`.
@@ -94,6 +95,17 @@ app.add_plugins(CollisionPlugin { allow_sliding: true });
 A blocked area that exists for a while (a wall made by a spell) is added with `CollisionWorld::add_temporary(Rect)`, which returns a `TemporaryBlocker`, and removed with `remove_temporary(id)`. Each call rebuilds the clusters and edges once, so `resolve`, `move_feet`, projectiles and `nav.rs` see the change in the next frame (`nav` rebuilds its grid when the world changes). Permanent area numbers do not change. `clear()` also drops temporary areas, and `remove_temporary` of an unknown id does nothing. A body that stands inside the area when it appears is not trapped, because a move that starts inside is allowed to walk out. The game owns the timer and calls `remove_temporary`.
 
 Cost of one add or remove with 1000 blocked areas on a 1600 by 1000 map, measured on 2026-11-11 with the `cost_of_one_wall_with_many_areas` test (`--ignored --nocapture`): outline 1.7 ms, nav grid at a 16 unit step 6.5 ms. A wall is made once per cast, not every frame. A moving blocker (rebuilt every frame) needs a new measurement.
+
+## Moving solid bodies
+
+A character the player cannot walk through, also while it moves (`adr-x68`). Give it `SolidBody(rect)`: the area round its feet that other feet may not enter, relative to its feet, grown by the walker's half width (`grow_sideways`), and `DepthSort` for its feet.
+
+- Each frame `collect_bodies` (in `SolidBodySet`, before `FollowSet`; `CollisionPlugin` adds it) fills the resource `SolidBodies` with the world edges and the four edges of each body (`rect_edges`). Nothing is rebuilt: the `CollisionWorld` and the nav grid do not change.
+- A walker passes `SolidBodies::edges()` to `move_feet` in place of `CollisionWorld::edges()`, in a system after `SolidBodySet`. A walker that is itself a body uses `edges_except(own entity, &mut buffer)`. The kit `Mover` does both.
+- A path is searched as if the bodies were not there. A mover that a body stops is stalled and searches again after `STALL_TIME`, and finds the same path while the body stays.
+- A body that moves onto a walker leaves it inside: the walker can walk out, not further in (the `resolve` rule).
+- One grown area serves every walker. A walker narrower than the half width it was grown by stops a little early; a wider one overlaps a little.
+- Projectiles, sight (`can_see`) and the nav grid ignore bodies. The collision debug overlay does not draw them yet.
 
 ## Ray test
 
