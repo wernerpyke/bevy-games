@@ -4,7 +4,7 @@
 #
 # Usage:
 #   ./dev-scripts/aseprite.sh <script> <input-file> [key=value ...]
-#     <script>      a name in dev-scripts/aseprite/ without .lua: crop, frame_grid, check, sheet_analysis, set_durations, rename_tag, resize, canvas, catalogue, draw_grids
+#     <script>      a name in dev-scripts/aseprite/ without .lua: crop, frame_grid, check, colors, sheet_analysis, set_durations, rename_tag, remap_colors, simplify_colors, resize, canvas, catalogue, draw_grids
 #     <input-file>  the file the script opens (.aseprite or .png)
 #     key=value     passed as --script-param key=value
 #

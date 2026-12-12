@@ -1,11 +1,13 @@
--- Replace exact colours in an open RGB .aseprite file, in every cel. Used to nudge art onto a palette: map the colours
--- that have a close palette match, then run extend_palette.lua for the few that have none. Without apply=1 it only
--- reports what it would change and writes nothing.
+-- Replace exact colours in an open RGB .aseprite file, in every cel, or only in the cels of some tags and one layer.
+-- Used to nudge art onto a palette: map the colours that have a close palette match, then run extend_palette.lua for
+-- the few that have none. Without apply=1 it only reports what it would change and writes nothing.
 --
 -- Usage (see dev-scripts/aseprite.sh):
---   ./dev-scripts/aseprite.sh remap_colors <file.aseprite> map=080d16:1b141c,4b6396:425faa [apply=1] [out=<file>]
+--   ./dev-scripts/aseprite.sh remap_colors <file.aseprite> map=080d16:1b141c,4b6396:425faa [tags=Idle] [layer=art] [apply=1] [out=<file>]
 --
 --   map:   comma separated from:to pairs of RRGGBB hex colours. Alpha is kept.
+--   tags:  optional, comma separated tags: change only the cels in their frames.
+--   layer: optional, change only the cels of this layer.
 --   apply: 1 saves the file (to out=, default the input file). Anything else is a dry run.
 -- The report lists each pair with its pixel count, and the colours of the file that no pair touches.
 local spr = app.sprite
@@ -29,21 +31,59 @@ for from, to in string.gmatch(map_param, "(%x%x%x%x%x%x):(%x%x%x%x%x%x)") do
   counts[from:lower()] = 0
 end
 
+local frames = nil
+if app.params["tags"] then
+  frames = {}
+  for name in string.gmatch(app.params["tags"], "[^,]+") do
+    local found = false
+    for _, tag in ipairs(spr.tags) do
+      if tag.name == name then
+        found = true
+        for f = tag.fromFrame.frameNumber, tag.toFrame.frameNumber do frames[f] = true end
+      end
+    end
+    if not found then
+      print("✗ No such tag: " .. name)
+      return
+    end
+  end
+end
+local layer_name = app.params["layer"]
+local function selected(cel)
+  return (not frames or frames[cel.frameNumber]) and (not layer_name or cel.layer.name == layer_name)
+end
+
+-- A linked cel shares its image with other frames: changing it would also change frames outside the selection.
+local chosen_images = {}
+for _, cel in ipairs(spr.cels) do
+  if selected(cel) then chosen_images[cel.image.id] = true end
+end
+for _, cel in ipairs(spr.cels) do
+  if not selected(cel) and chosen_images[cel.image.id] then
+    print(string.format("✗ Frame %d of layer %s is linked to a selected cel. Unlink it first.", cel.frameNumber,
+      cel.layer.name))
+    return
+  end
+end
+
 local untouched = {}
 for _, cel in ipairs(spr.cels) do
-  local img = cel.image
-  for it in img:pixels() do
-    local v = it()
-    local a = app.pixelColor.rgbaA(v)
-    if a > 0 then
-      local key = string.format("%02x%02x%02x", app.pixelColor.rgbaR(v), app.pixelColor.rgbaG(v), app.pixelColor.rgbaB(v))
-      local to = map[key]
-      if to then
-        counts[key] = counts[key] + 1
-        local r, g, b = parse(to)
-        it(app.pixelColor.rgba(r, g, b, a))
-      else
-        untouched[key] = (untouched[key] or 0) + 1
+  if selected(cel) then
+    local img = cel.image
+    for it in img:pixels() do
+      local v = it()
+      local a = app.pixelColor.rgbaA(v)
+      if a > 0 then
+        local key = string.format("%02x%02x%02x", app.pixelColor.rgbaR(v), app.pixelColor.rgbaG(v),
+          app.pixelColor.rgbaB(v))
+        local to = map[key]
+        if to then
+          counts[key] = counts[key] + 1
+          local r, g, b = parse(to)
+          it(app.pixelColor.rgba(r, g, b, a))
+        else
+          untouched[key] = (untouched[key] or 0) + 1
+        end
       end
     end
   end
