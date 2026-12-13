@@ -22,7 +22,7 @@ All in `weapons/values.rs`, one row per weapon. **The numbers are placeholders u
 | Fire wall | to set | 40 per second                                                                                  | none                                                                                     | 0.5 s | on   | not built                     |
 | Ice wall  | to set | 20 per second                                                                                  | none                                                                                     | 0.5 s | off  | not built                     |
 | Tornado   | 1 blue | 26 per second (13 per tick of contact, b5)                                                     | out at 20 px/s, plus a 40 px bump on every second tick; the ghost still gains (b7 to b9) | 0.5 s | off  | **accepted** (W3, 2026-11-13) |
-| Fireball  | 3 red  | 150 to the enemy hit, 100 to every other enemy within 1.25 cells of the explosion (b10 to b14) | none                                                                                     |       | on   | **accepted** (W4, 2026-11-13) |
+| Fireball  | 3 red  | 1500 to the enemy hit, 100 to every other enemy within 1.25 cells of the explosion (b10 to b14) | none                                                                                     |       | on   | **accepted** (W4, 2026-11-13) |
 
 - **Cost** is energy per cast, taken from the energy of the weapon's drawer (`cost` in `values.rs`, the user's values of 2026-11-14, `adr-lw39`). The walls get theirs when they are built.
 - **Damage per second** is dealt in ticks. The first frame in the effect hits at once, then one tick every `tick` seconds, each `dps * tick`, so the damage averages `dps`.
@@ -107,7 +107,7 @@ Clarified by the user the same day: a direct hit and the blast each kill a ghost
 
 Design: `adr-lw37`. Files: `weapons/fireball.rs`, `weapons/values.rs` (`FIREBALL`, `Damage::Impact`), effects `assets/effects/fireball_*.particle.ron` (trail), `impact_*.particle.ron` (explosion) and `muzzle.particle.ron` (all from the spike), art tags `head` and `tail` of `art/weapons/fireball_and_rings.aseprite`. The kit's `Projectile` moves the ball (`dev-docs/extensions/projectiles.md`).
 
-**Start values (to tune):** 420 px/s, direct 150, blast 100 within 1.25 cells (80 px) of the explosion, range 1100 px with no target, the ball 14 px above its ground point, the muzzle 34 px from the player's feet.
+**Start values (to tune):** 420 px/s, direct 1500 (150 until 2026-12-13, b18), blast 100 within 1.25 cells (80 px) of the explosion, range 1100 px with no target, the ball 14 px above its ground point, the muzzle 34 px from the player's feet.
 
 - **Target:** the living enemy whose body centre is closest to the middle of the player's body, among those whose centre is in the game camera's view; when none is in view, the closest on the map. Any enemy that red touches counts, also one red does not damage (the volcano), and never an enemy shot (`adr-lw44`, the user, 2026-11-26). Smarter targeting may come later as a power-up. Measured at the cast.
 - **Flight:** every frame it steers to the middle of the target's body. The kit stops it at the first enemy body it enters (`ProjectileTarget`, living enemies only), at a blocking feature (tested on the ground under the ball) and at the map edge.

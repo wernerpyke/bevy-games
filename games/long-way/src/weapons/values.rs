@@ -229,10 +229,10 @@ pub fn values(weapon: WeaponKind) -> WeaponValues {
             cost: 1,
         },
         // The user's design (2026-11-13), start values to tune. A direct hit and the blast each kill a ghost (b10,
-        // b11), and the blast is the smaller (b12).
+        // b11), and the blast is the smaller (b12). A direct hit kills a wolf (b18, 2026-12-13; it was 150).
         WeaponKind::Fireball => WeaponValues {
             damage: Damage::Impact {
-                direct: 150.0,
+                direct: 1500.0,
                 blast: 100.0,
             },
             pushback: Pushback::None,
@@ -474,5 +474,27 @@ mod tests {
             "the first tick deals {first_tick}, a ghost has {}",
             crate::ghost::HIT_POINTS
         );
+    }
+
+    /// Balance rule b18 (`docs/balance.md`). A body that stands in the burn band takes 5 ticks of one ring
+    /// (`a_body_in_the_burn_band_is_hurt_again_every_tick_until_the_ring_ends` in `weapons/ring.rs`).
+    #[test]
+    fn b18_a_wolf_in_the_burn_band_dies_from_the_third_fire_ring_and_from_one_direct_fireball() {
+        const BURN_BAND_TICKS: f32 = 5.0;
+        let hp = crate::wolf::HIT_POINTS;
+        let Some(red) = crate::wolf::REACTIONS.hit(crate::inventory::Energy::Red) else {
+            panic!("red should hit the wolf");
+        };
+        let v = values(WeaponKind::FireRing);
+        let Damage::PerSecond(dps) = v.damage else {
+            panic!("the fire ring should deal damage per second");
+        };
+        let ring = dps * v.tick * BURN_BAND_TICKS * red.damage;
+        assert!(
+            2.0 * ring < hp && hp <= 3.0 * ring,
+            "one ring deals {ring}, a wolf has {hp}"
+        );
+        let (direct, _) = fireball_damage();
+        assert!(direct * red.damage >= hp, "{direct}, a wolf has {hp}");
     }
 }

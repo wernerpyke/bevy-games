@@ -68,21 +68,25 @@ Proposed design:
 5. Done: scripted runs in map 4 with `--debug` (beam, hit once, walk, the body stops the player, `Hurt`, `Die`) and in map 1 (ghosts still attack the player body). Lint and all tests pass.
 6. Done: `enemies.md`, `maps.md`, `art-tags.md`, `source-layout.md`, `draw-order.md`, `adr-lw46` amended.
 7. Done: committed and pushed (2026-12-12).
-8. Next (a fresh session): play testing in map 4 (`./dev-scripts/rust.sh run long-way 4`). Tune the placeholders below, and check the gaps on screen.
+8. First play testing done (2026-12-13): walk speed, beam width, grow time and pulse, HP (b18), fireball direct hit, blue reaction. "Good enough for now" (the user). Left: walk radius, the gaps below. Run with `./dev-scripts/rust.sh run long-way 4 --script "pickup:energy_red:3;pickup:energy_blue:3"`.
 9. Move lasting content into the game docs (most is there already: `enemies.md`, `adr-lw46`, `adr-lw47`, `adr-x68`), then delete this plan.
 
-## Play testing (next session)
+## Play testing
 
 Placeholders to tune, all in `games/long-way/src/wolf.rs` unless named:
 
-- Walk speed: `SPEED_SHARE` 0.15 of the player's speed (45 px/s). Must stay slower than the ghost.
-- Hit points: `HIT_POINTS` 300. Must stay more than the ghost (100).
+- Done (2026-12-13): walk speed `SPEED_SHARE` 0.2 (60 px/s). Must stay slower than the ghost.
+- Done (2026-12-13): `HIT_POINTS` 1500, fireball direct hit 1500 (balance rule b18).
 - Walk radius: `DEFAULT_RADIUS` 384 (6 cells), or `radius=` in the map 4 legend.
-- Beam look: `STRIPES` (shares and colours), `PULSE_SHARE`, `PULSE_HZ`, `BEAM_GROW_SECS`.
-- Weapon reactions: `REACTIONS` (every energy: damage 1, push 0, no interrupt).
+- Done (2026-12-13): beam look (`STRIPES`) is good; `PULSE_SHARE` 0.25, `PULSE_HZ` 8. `BEAM_THICKNESS` 32 (half a cell), `BEAM_GROW_SECS` 0.05.
+- Done (2026-12-13): weapon reactions `REACTIONS` (damage 1, push 0, no interrupt; blue damage 0.5, push 0.3).
 - Phase times (`IDLE_SECS`, `BEAM_SECS`) are tied to the frame durations in `wolf.aseprite`: change both together.
 
 ## Known gaps after the first code (2026-12-12)
 
-- Not seen on screen: a wolf that walks into a standing player, two wolves that meet, the ice ring, the tornado and the fireball on the wolf.
+- Not seen on screen: a wolf that walks into a standing player, two wolves that meet, the ice ring and the tornado on the wolf (blue push 0.3).
+- Seen (2026-12-13, scripted): a direct fireball kills the wolf mid-beam, and the beam goes at once while `Die` plays.
+- Reported in play testing (2026-12-13), not reproduced: the beam stayed on until `Die` ended. `die_when_killed` removes it on the death frame; a fireball kill mid-beam showed no beam 0.41 s into `Die`. Three fire ring kills missed the beam window. Ask the user for the weapon and whether the beam was full width if it is seen again.
+- A wolf exactly 2 cells away took 6 fire ring ticks per ring in one run, not the 5 of b2. b18 still holds (2 rings 1200 < 1500).
+- Scripted `hold:z` casts sometimes drop one cast when pressed 0.2 s apart (seen 2026-12-13, not looked into).
 - The collision debug overlay (F2) does not draw solid bodies.

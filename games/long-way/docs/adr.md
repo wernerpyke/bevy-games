@@ -337,6 +337,8 @@ Decisions that apply to Long Way only. Decisions about reusable code (collision,
 
 **Amended** (the user, 2026-12-12, before the code). The walk goes to a random reachable place within a radius of where the wolf stands, 6 cells unless the legend says `radius=<px>`. Every weapon energy damages it and none pushes it, with no interrupt; HP 300 as a placeholder. A damaging hit plays `Hurt` once and the phase goes on, so a hit never delays or ends the beam. Its body blocks the player, also while it walks (`adr-x68`), and the player's body blocks it (`adr-lw47`). Touching it does not hurt. The beam lies under every world sprite, the player and the wolf too: one z cannot be over the player and under a tree, because they sort together. Code: `wolf.rs`; test map: map 4.
 
+**Amended** (the user, play testing, 2026-12-13). The beam is 32 px thick, half a cell, and reaches full thickness in 0.05 s: it must appear at once, because `Idle` is the warning, not the growing beam. Walk speed 60 px/s. Blue energy does half damage and 0.3 of the push; the other energies are unchanged.
+
 ## adr-lw47. The player is a solid body, so a walking enemy stops at the player as the player stops at it (2026-12-12)
 
 **Decision.** The player carries a kit `SolidBody` (`adr-x68`): the base of its body, the player's width from 2 px below the feet to 10 px above (`BODY_BASE_BELOW`, `BODY_BASE_ABOVE`), grown by `ENEMY_HALF_WIDTH` (12, the wolf's half width). The key walk stops at every body but its own. The wolf's body is its base, 24 px wide on the same rows, grown by the player's half width.

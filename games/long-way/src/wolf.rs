@@ -50,8 +50,8 @@ const LAYERS: [&str; 1] = ["art"];
 const FEET_BELOW_CENTRE: f32 = 26.0;
 /// The middle of the body, above the feet: the body is about 50 px tall. The beam runs through it.
 const BODY_CENTRE: f32 = 25.0;
-/// Walk speed as a share of the player's: a placeholder, half the ghost's (0.3). The wolf is slow.
-const SPEED_SHARE: f32 = 0.15;
+/// Walk speed as a share of the player's: 60 px/s, slower than the ghost (0.3) (play testing, 2026-12-13).
+const SPEED_SHARE: f32 = 0.2;
 const SPEED: f32 = WALK_SPEED * SPEED_SHARE;
 /// The feet stay this far inside the map edge, as the ghost's.
 const EDGE_MARGIN: f32 = 12.0;
@@ -76,17 +76,23 @@ const HIT_BOX: HitBox = HitBox {
     offset: Vec2::new(0.0, 24.0),
     half_size: Vec2::new(13.0, 24.0),
 };
-/// A placeholder above the ghost's 100 (the user, 2026-12-12): tuned in play testing.
-const HIT_POINTS: f32 = 300.0;
-/// Every energy damages the wolf in full and none pushes it (the user, 2026-12-12).
-const REACTIONS: Reactions = {
+/// Balance rule b18 (`docs/balance.md`, play testing 2026-12-13): a wolf that stands in the burn band dies from the
+/// third fire ring, and one direct fireball hit kills it.
+pub(crate) const HIT_POINTS: f32 = 1500.0;
+/// Every energy damages the wolf in full and none pushes it (the user, 2026-12-12), except blue: half damage and 0.3 of the
+/// push (play testing, 2026-12-13).
+pub(crate) const REACTIONS: Reactions = {
     const HIT: Reaction = Reaction::Hit(Hit {
         damage: 1.0,
         push: 0.0,
         interrupt: false,
     });
     Reactions {
-        blue: HIT,
+        blue: Reaction::Hit(Hit {
+            damage: 0.5,
+            push: 0.3,
+            interrupt: false,
+        }),
         red: HIT,
         violet: HIT,
         black: HIT,
@@ -94,10 +100,10 @@ const REACTIONS: Reactions = {
 };
 /// Damage to the player from one beam.
 const BEAM_DAMAGE: u32 = 1;
-/// The full thickness of the beam: one cell.
-const BEAM_THICKNESS: f32 = 64.0;
+/// The full thickness of the beam: half a cell (play testing, 2026-12-13).
+const BEAM_THICKNESS: f32 = 32.0;
 /// The beam grows to its full thickness in this time at the start, and shrinks to nothing in this time at the end.
-const BEAM_GROW_SECS: f32 = 0.2;
+const BEAM_GROW_SECS: f32 = 0.05;
 /// The stripes of the beam from the outside in, each a share of the thickness, in the colours of the beam art of the
 /// asset library (`beam_*.png`). The outer one is see-through.
 const STRIPES: [(f32, Color); 4] = [
@@ -116,8 +122,8 @@ const STRIPES: [(f32, Color); 4] = [
 ];
 /// The inner stripes swell and narrow by this share of their thickness, this many times a second. The outer stripe,
 /// the area that hurts, does not pulse.
-const PULSE_SHARE: f32 = 0.12;
-const PULSE_HZ: f32 = 6.0;
+const PULSE_SHARE: f32 = 0.25;
+const PULSE_HZ: f32 = 8.0;
 
 pub struct WolfPlugin;
 
@@ -836,7 +842,8 @@ mod tests {
 
     #[test]
     fn a_beam_hurts_a_player_in_it_once_and_misses_one_beside_it() {
-        // The beam runs through y 225 (feet 200 plus the body centre 25), 64 thick: y 193 to 257.
+        // The beam runs through y 225 (feet 200 plus the body centre 25), 32 thick: y 209 to 241. The body, y 240 to 260,
+        // overlaps it by 1 px.
         let (mut app, wolf) = beam_app(Axis::Horizontal, Vec2::new(40.0, 250.0));
         let mut hits = 0;
         for _ in 0..5 {
@@ -849,8 +856,8 @@ mod tests {
             Phase::Beam { landed: true, .. }
         ));
 
-        // A player whose body ends 1 px before the vertical beam (x 268 to 332) is not hit.
-        let (mut app, _) = beam_app(Axis::Vertical, Vec2::new(257.0, 225.0));
+        // A player whose body ends 1 px before the vertical beam (x 284 to 316) is not hit.
+        let (mut app, _) = beam_app(Axis::Vertical, Vec2::new(273.0, 225.0));
         app.update();
         assert_eq!(messages::<DamagePlayer>(&app).len(), 0);
     }

@@ -4,7 +4,7 @@ Rules that set how the player, the enemies and the weapons compare. Use them whe
 
 The rules are set by the user. Each rule has a stable ID `b<n>` (never reused or renumbered). Each rule says how it is enforced: a test that fails when a value breaks the rule, or "by hand" when no test can check it.
 
-Values: `weapons/values.rs` (weapons), `ghost.rs` (`HIT_POINTS`), `volcano.rs` (its shots), `hp.rs` (the player). Each enemy's values and how each weapon affects it: `enemies.md`.
+Values: `weapons/values.rs` (weapons), `ghost.rs` and `wolf.rs` (`HIT_POINTS`), `volcano.rs` (its shots), `hp.rs` (the player). Each enemy's values and how each weapon affects it: `enemies.md`.
 
 ## Rules
 
@@ -27,6 +27,7 @@ Values: `weapons/values.rs` (weapons), `ghost.rs` (`HIT_POINTS`), `volcano.rs` (
 | b15 | **The player has no invincibility frames.** Every hit takes its HP, also two in the same frame (`adr-lw42`). | 2026-11-23 | `a_shot_that_touches_the_player_takes_1_hp_and_goes_and_two_take_2` in `volcano.rs`; `a_damage_message_takes_points_and_at_zero_the_player_is_hurt_no_more` in `hp.rs` |
 | b16 | **No friendly fire: an enemy's attack never hurts another enemy.** The player's weapons affect an enemy shot only as the shot's reaction table says (`adr-lw42`, `adr-lw43`): the volcano shot lets red pass through and is pushed, not hurt, by blue. | 2026-11-23, shots and weapons changed 2026-11-25 | `a_volcano_launches_at_frames_7_and_9_from_the_mouth_of_that_frame_each_in_a_random_direction` in `volcano.rs` (its shots skip targets); by hand: check it when a new enemy attack is added |
 | b17 | **While the tornado touches the volcano, the volcano launches no shot.** Every tick interrupts it before `Attack` reaches its first launch frame again. | 2026-11-26 | By hand: check it when the volcano's `Attack` or `Hurt` durations (`volcano.aseprite`), its launch frames (`LAUNCHES` in `volcano.rs`) or the tornado tick change |
+| b18 | **A wolf that stands in the fire ring's burn band dies from the third ring, and one direct fireball hit kills it.** | 2026-12-13 | `b18_a_wolf_in_the_burn_band_dies_from_the_third_fire_ring_and_from_one_direct_fireball` in `weapons/values.rs` |
 
 ## b1. The fire ring always kills a ghost
 
@@ -73,9 +74,9 @@ Values: `weapons/values.rs` (weapons), `ghost.rs` (`HIT_POINTS`), `volcano.rs` (
 **Rules.** The user's intent (2026-11-13, `weapons.md`, "Fireball"): a high-power shot. A direct hit kills many enemies but not all (b13). The explosion deals a second, smaller damage to every enemy around it (b12). A ghost dies from either a direct hit or the blast alone (b10, b11). The enemy hit directly does not also take the blast (b14, the user the same day): a strong enemy that survives the direct hit is not punished a second time.
 
 **How (start values, built in W4).**
-- b10: direct 150 against a ghost's 100.
+- b10: direct 1500 against a ghost's 100 (150 until 2026-12-13, raised for b18).
 - b11: blast 100 against a ghost's 100, so a ghost anywhere in the blast (1.25 cells from the explosion to the nearest side of its body) dies.
-- b12: 100 < 150.
+- b12: 100 < 1500.
 - b13: no test yet. The volcano survives a direct hit, because its reaction to red has a damage share of 0 (`adr-lw43`). Check again when its reaction changes, when a new enemy kind is added, or when the direct hit grows.
 - b14: the explosion deals the direct hit to the enemy touched and the blast only to the others (`explode` in `weapons/fireball.rs`).
 
@@ -86,3 +87,9 @@ Values: `weapons/values.rs` (weapons), `ghost.rs` (`HIT_POINTS`), `volcano.rs` (
 **How.** A tornado tick interrupts the volcano every 0.5 s. `Hurt` plays (4 frames of 50 ms, 0.2 s), then `Attack` starts again from frame 1, and the first shot leaves when frame 7 starts, 6 frames of 100 ms (0.6 s) later. 0.2 + 0.6 = 0.8 s is longer than the 0.5 s to the next tick, so no shot leaves. The rule holds while `Hurt` + 6 `Attack` frames ≥ the tornado tick, with some margin: at 60 fps the frame is checked every 16.7 ms.
 
 **Rejected:** `Attack` frames of 45 ms (the user, 2026-11-26). The frame-7 shot then leaves under the tornado (0.2 + 0.27 = 0.47 s), but the volcano fires far too often when no tornado is near.
+
+## b18. Three fire rings or one fireball kill a wolf
+
+**Rule.** The user's choice in play testing (2026-12-13): a wolf takes 3 fire rings to kill, and 1 fireball still kills it. Both are red energy, so the wolf's red reaction scales both the same. With the fireball at 150, any HP it killed was also killed by 2 rings (at least 100 each), so the fireball's direct hit was raised for every enemy rather than adding a rule per weapon.
+
+**How.** A wolf that stands in the burn band takes 5 ticks of 100 per ring (b2), so HP 1500 dies on the third ring. A wolf close to the player at the cast, or one that walks out of the band, takes fewer ticks per ring and needs more rings. The direct hit is 1500, the wolf's HP. The ghost still dies from it (b10), the blast is still the smaller (b12), and the volcano still survives it (b13). Cost: 3 rings and 1 fireball both cost 3 red.
