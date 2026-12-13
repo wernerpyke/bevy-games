@@ -40,20 +40,20 @@ Decisions: `adr-x3`, `adr-x6`, `adr-x9`, `adr-x12`, `adr-x14`, `adr-x28`.
 
 ### Collision overlay (follows F3)
 
-6. Yellow lines are every outline edge, with a tick on the blocked side. Cyan boxes are interior shapes. Green squares are the feet of every `DepthSort` entity.
+6. Yellow lines are every outline edge, with a tick on the blocked side. Cyan boxes are interior shapes. White boxes are solid bodies (`SolidBody`, `adr-x68`): the area round the feet as grown for the walker. They follow the body every frame, are redrawn when the area changes and go when the body goes. Green squares are the feet of every `DepthSort` entity.
 7. All are sprites under one root entity with a `Visibility`, on the feature debug layers. The overlay is drawn once in `PostStartup`, after every blocked area is registered.
 
 ## Usage
 
 - Run with `./dev-scripts/rust.sh run <game> --debug` (also `script`). The flag sets `GAME_KIT_DEBUG=1`, and `DebugPlugin::new` reads it into `DebugPlugin::start_visible`. Without it the tools start hidden. F2 and F3 toggle them either way. A web build has no flag, so the tools are off there (`adr-x28`).
-- Add `Controlled` to the player entity. Add `DebugPlugin::new(cell_size, grid_color, grid_origin)` (set `target_name`, `grid_z` or `hud_z_index` with struct update syntax) and `CollisionDebugPlugin::default()` (fields `outline_z`, `interior_z`, `feet_z`).
+- Add `Controlled` to the player entity. Add `DebugPlugin::new(cell_size, grid_color, grid_origin)` (set `target_name`, `grid_z` or `hud_z_index` with struct update syntax) and `CollisionDebugPlugin::default()` (fields `outline_z`, `interior_z`, `body_z`, `feet_z`).
 - Report a value from any system through `DebugInfo`.
 - Add a new tool as a new system in the kit `debug.rs`, with a key toggle in `toggle_tools` and a field in `DebugSettings`.
 
 ## Limits
 
 - Not seen on screen by Claude except through scripted screenshots ([dev-feedback.md](dev-feedback.md)).
-- The overlay is static. Areas added after `PostStartup` are not shown.
+- The outline and interior areas are static. Areas added after `PostStartup` are not shown. Solid bodies and feet follow their entities.
 - Remove the tools or gate them behind a debug feature before a release build.
 - With a bottom left origin the column 0 label and the top row label used to overlap; the row label on a map's top edge is now skipped.
 - The grid, the collision overlay and the movement overlay each draw their own lines. Only one constant is shared and the drawing code differs, so a shared line helper was considered and rejected (kit review, 2026-11).

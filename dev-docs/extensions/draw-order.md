@@ -44,7 +44,7 @@ Back to front:
 | Grid debug | sprite z | `GRID_DEBUG_Z` |
 | World | sprite z within `WORLD_HALF_BAND` of 0 | features and characters, sorted together |
 | Map edge as a canopy | sprite z | `EDGE_CANOPY_Z` (`adr-x51`) |
-| Feature debug | sprite z | `FEATURE_DEBUG_Z`, `FEATURE_DEBUG_INTERIOR_Z`, `FEATURE_DEBUG_FEET_Z` |
+| Feature debug | sprite z | `FEATURE_DEBUG_Z`, `FEATURE_DEBUG_INTERIOR_Z`, `FEATURE_DEBUG_BODY_Z`, `FEATURE_DEBUG_FEET_Z` |
 | Movement debug | sprite z | `MOVEMENT_DEBUG_Z` |
 | HUD | `GlobalZIndex` | `HUD_Z_INDEX` |
 | Pause dim | `GlobalZIndex` | `DIM_Z_INDEX` |

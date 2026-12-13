@@ -56,8 +56,9 @@ pub const FEATURE_DEBUG_Z: f32 = 200.0;
 /// The movement debug view (goals, paths and spawners), above the collision overlay.
 pub const MOVEMENT_DEBUG_Z: f32 = 203.0;
 /// Sublayers of the feature debug layer, so overlapping debug sprites never share a z: the outline of interior
-/// areas, then the feet markers.
+/// areas, the outline of solid bodies, then the feet markers.
 pub const FEATURE_DEBUG_INTERIOR_Z: f32 = 201.0;
+pub const FEATURE_DEBUG_BODY_Z: f32 = 201.5;
 pub const FEATURE_DEBUG_FEET_Z: f32 = 202.0;
 /// Z index of the HUD: the info box and other always-on-screen readouts.
 pub const HUD_Z_INDEX: i32 = 0;
@@ -91,7 +92,8 @@ const _: () = {
     );
     assert!(
         FEATURE_DEBUG_Z < FEATURE_DEBUG_INTERIOR_Z
-            && FEATURE_DEBUG_INTERIOR_Z < FEATURE_DEBUG_FEET_Z
+            && FEATURE_DEBUG_INTERIOR_Z < FEATURE_DEBUG_BODY_Z
+            && FEATURE_DEBUG_BODY_Z < FEATURE_DEBUG_FEET_Z
     );
     // `OrthographicProjection::default_2d` shows z from -1000 to 1000.
     assert!(BACKGROUND_Z > -1000.0 && MOVEMENT_DEBUG_Z < 1000.0);

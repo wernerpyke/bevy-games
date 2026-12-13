@@ -2,6 +2,7 @@
 //! are always on top. It follows the F3 grid switch (`DebugSettings::show_grid`). It shows:
 //! - yellow: every outline edge the actor collides with, with a tick on the blocked side
 //! - cyan: the blocked area of every interior rock, which has no outline edge of its own
+//! - white: the area of every `SolidBody` (`solid_body.rs`), round its feet, as grown for the walker
 //! - green: the feet of every depth-sorted entity
 
 use bevy::prelude::*;
@@ -9,11 +10,15 @@ use bevy::prelude::*;
 use crate::collision::CollisionWorld;
 use crate::debug::DebugSettings;
 use crate::depth::DepthSort;
-use crate::layers::{FEATURE_DEBUG_FEET_Z, FEATURE_DEBUG_INTERIOR_Z, FEATURE_DEBUG_Z};
+use crate::layers::{
+    FEATURE_DEBUG_BODY_Z, FEATURE_DEBUG_FEET_Z, FEATURE_DEBUG_INTERIOR_Z, FEATURE_DEBUG_Z,
+};
 use crate::outline::{Edge, Orientation};
+use crate::solid_body::SolidBody;
 
 const OUTLINE_COLOR: Color = Color::srgb(1.0, 0.8, 0.1);
 const INTERIOR_COLOR: Color = Color::srgb(0.2, 0.9, 1.0);
+const BODY_COLOR: Color = Color::WHITE;
 const FEET_COLOR: Color = Color::srgb(0.1, 1.0, 0.1);
 /// Length of the ticks that point to the blocked side.
 // Sizes in world units, tuned for a cell size of 64. `DebugSettings::scale` scales them to the game.
@@ -23,12 +28,14 @@ const LINE_THICKNESS: f32 = 2.0;
 /// Side of the square that marks a pair of feet.
 const FEET_MARKER_SIZE: f32 = 8.0;
 
-/// The collision overlay. The draw order of its three sprite groups defaults to the kit layers (adr-x14).
+/// The collision overlay. The draw order of its four sprite groups defaults to the kit layers (adr-x14).
 pub struct CollisionDebugPlugin {
     /// Outline edges.
     pub outline_z: f32,
     /// Blocked areas of interior shapes.
     pub interior_z: f32,
+    /// Solid bodies.
+    pub body_z: f32,
     /// Feet markers.
     pub feet_z: f32,
 }
@@ -38,6 +45,7 @@ impl Default for CollisionDebugPlugin {
         CollisionDebugPlugin {
             outline_z: FEATURE_DEBUG_Z,
             interior_z: FEATURE_DEBUG_INTERIOR_Z,
+            body_z: FEATURE_DEBUG_BODY_Z,
             feet_z: FEATURE_DEBUG_FEET_Z,
         }
     }
@@ -47,6 +55,7 @@ impl Default for CollisionDebugPlugin {
 struct OverlayLayers {
     outline_z: f32,
     interior_z: f32,
+    body_z: f32,
     feet_z: f32,
 }
 
@@ -55,6 +64,7 @@ impl Plugin for CollisionDebugPlugin {
         app.insert_resource(OverlayLayers {
             outline_z: self.outline_z,
             interior_z: self.interior_z,
+            body_z: self.body_z,
             feet_z: self.feet_z,
         })
         .add_systems(Startup, spawn_overlay_root)
@@ -64,6 +74,8 @@ impl Plugin for CollisionDebugPlugin {
                 draw_outline.run_if(resource_changed::<CollisionWorld>),
                 add_feet_markers,
                 move_feet_markers,
+                add_body_outlines,
+                move_body_outlines,
                 show_overlay,
             )
                 .chain(),
@@ -82,6 +94,10 @@ struct OutlineSprite;
 /// A green square that follows the feet of `0`.
 #[derive(Component)]
 struct FeetMarker(Entity);
+
+/// The border of the `SolidBody` of `0`, which follows its feet. Its four lines are children.
+#[derive(Component)]
+struct BodyOutline(Entity);
 
 fn spawn_overlay_root(mut commands: Commands) {
     commands.spawn((OverlayRoot, Transform::default(), Visibility::default()));
@@ -223,6 +239,56 @@ fn move_feet_markers(
     }
 }
 
+/// Draws the border of each new or changed body, in place of its old one.
+fn add_body_outlines(
+    mut commands: Commands,
+    layers: Res<OverlayLayers>,
+    settings: Res<DebugSettings>,
+    bodies: Query<(Entity, &SolidBody), Changed<SolidBody>>,
+    old: Query<(Entity, &BodyOutline)>,
+    root: Single<Entity, With<OverlayRoot>>,
+) {
+    for (target, body) in &bodies {
+        for (outline, BodyOutline(of)) in &old {
+            if *of == target {
+                commands.entity(outline).despawn();
+            }
+        }
+        let boxes = rect_boxes(body.0, settings.scale());
+        commands.entity(*root).with_children(|parent| {
+            parent
+                .spawn((
+                    BodyOutline(target),
+                    Transform::from_xyz(0.0, 0.0, layers.body_z),
+                    Visibility::default(),
+                ))
+                .with_children(|lines| {
+                    for (centre, size) in boxes {
+                        lines.spawn(line(BODY_COLOR, 0.0, centre, size));
+                    }
+                });
+        });
+    }
+}
+
+/// Puts each body border at its body's feet, and removes it when the body or its entity goes.
+fn move_body_outlines(
+    mut commands: Commands,
+    mut outlines: Query<(Entity, &BodyOutline, &mut Transform)>,
+    targets: Query<(&Transform, &DepthSort, &SolidBody), Without<BodyOutline>>,
+) {
+    for (outline, BodyOutline(target), mut transform) in &mut outlines {
+        match targets.get(*target) {
+            Ok((target, sort, _)) => {
+                let feet = sort.feet(target);
+                transform.translation.x = feet.x;
+                transform.translation.y = feet.y;
+            }
+            Err(_) => commands.entity(outline).despawn(),
+        }
+    }
+}
+
 fn show_overlay(
     settings: Res<DebugSettings>,
     mut root: Single<&mut Visibility, With<OverlayRoot>>,
@@ -297,6 +363,7 @@ mod tests {
 
     const OUTLINE_Z: f32 = 1.0;
     const INTERIOR_Z: f32 = 2.0;
+    const BODY_Z: f32 = 2.5;
     const FEET_Z: f32 = 3.0;
 
     fn overlay_app() -> App {
@@ -317,6 +384,7 @@ mod tests {
             .add_plugins(CollisionDebugPlugin {
                 outline_z: OUTLINE_Z,
                 interior_z: INTERIOR_Z,
+                body_z: BODY_Z,
                 feet_z: FEET_Z,
             });
         app.update();
@@ -402,6 +470,106 @@ mod tests {
         app.world_mut().despawn(target);
         app.update();
         assert_eq!(markers(&mut app), []);
+    }
+
+    /// Every line of every body border: its world centre (z included), size and colour, sorted.
+    fn body_lines(app: &mut App) -> Vec<(Vec3, Vec2, Color)> {
+        let world = app.world_mut();
+        let outlines: Vec<(Vec3, Vec<Entity>)> = world
+            .query_filtered::<(&Transform, &Children), With<BodyOutline>>()
+            .iter(world)
+            .map(|(t, children)| (t.translation, children.to_vec()))
+            .collect();
+        let mut lines = Vec::new();
+        for (at, children) in outlines {
+            for child in children {
+                let (sprite, t) = world
+                    .query::<(&Sprite, &Transform)>()
+                    .get(world, child)
+                    .unwrap();
+                lines.push((
+                    at + t.translation,
+                    sprite.custom_size.unwrap(),
+                    sprite.color,
+                ));
+            }
+        }
+        sorted(lines)
+    }
+
+    fn sorted(mut lines: Vec<(Vec3, Vec2, Color)>) -> Vec<(Vec3, Vec2, Color)> {
+        lines.sort_by(|a, b| {
+            (a.0.x, a.0.y, a.1.x)
+                .partial_cmp(&(b.0.x, b.0.y, b.1.x))
+                .unwrap()
+        });
+        lines
+    }
+
+    /// The four lines of a body border round `area`, in world units, sorted as `body_lines`.
+    fn border(area: Rect) -> Vec<(Vec3, Vec2, Color)> {
+        sorted(
+            rect_boxes(area, 1.0)
+                .into_iter()
+                .map(|(centre, size)| (centre.extend(BODY_Z), size, BODY_COLOR))
+                .collect(),
+        )
+    }
+
+    #[test]
+    fn a_body_border_follows_the_feet_is_redrawn_when_the_body_changes_and_goes_with_the_body() {
+        let mut app = overlay_app();
+        let target = app
+            .world_mut()
+            .spawn((
+                SolidBody(Rect::new(-20.0, -4.0, 20.0, 12.0)),
+                DepthSort { feet_offset: 10.0 },
+                Transform::from_xyz(30.0, 50.0, 0.0),
+            ))
+            .id();
+        app.update();
+        // The feet are at (30, 40).
+        assert_eq!(
+            body_lines(&mut app),
+            border(Rect::new(10.0, 36.0, 50.0, 52.0))
+        );
+
+        app.world_mut()
+            .get_mut::<Transform>(target)
+            .unwrap()
+            .translation = Vec3::new(-100.0, 7.0, 0.0);
+        app.update();
+        assert_eq!(
+            body_lines(&mut app),
+            border(Rect::new(-120.0, -7.0, -80.0, 9.0))
+        );
+
+        app.world_mut().get_mut::<SolidBody>(target).unwrap().0 = Rect::new(-6.0, -2.0, 6.0, 2.0);
+        app.update();
+        assert_eq!(
+            body_lines(&mut app),
+            border(Rect::new(-106.0, -5.0, -94.0, -1.0))
+        );
+
+        app.world_mut().entity_mut(target).remove::<SolidBody>();
+        app.update();
+        assert_eq!(body_lines(&mut app), []);
+
+        let other = app
+            .world_mut()
+            .spawn((
+                SolidBody(Rect::new(-1.0, -1.0, 1.0, 1.0)),
+                Transform::default(),
+            ))
+            .id();
+        app.update();
+        assert_eq!(
+            body_lines(&mut app),
+            border(Rect::new(-1.0, -1.0, 1.0, 1.0))
+        );
+        app.world_mut().despawn(other);
+        app.update();
+        assert_eq!(body_lines(&mut app), []);
     }
 
     #[test]

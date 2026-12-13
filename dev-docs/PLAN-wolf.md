@@ -89,4 +89,3 @@ Placeholders to tune, all in `games/long-way/src/wolf.rs` unless named:
 - Reported in play testing (2026-12-13), not reproduced: the beam stayed on until `Die` ended. `die_when_killed` removes it on the death frame; a fireball kill mid-beam showed no beam 0.41 s into `Die`. Three fire ring kills missed the beam window. Ask the user for the weapon and whether the beam was full width if it is seen again.
 - A wolf exactly 2 cells away took 6 fire ring ticks per ring in one run, not the 5 of b2. b18 still holds (2 rings 1200 < 1500).
 - Scripted `hold:z` casts sometimes drop one cast when pressed 0.2 s apart (seen 2026-12-13, not looked into).
-- The collision debug overlay (F2) does not draw solid bodies.

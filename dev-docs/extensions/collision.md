@@ -105,7 +105,7 @@ A character the player cannot walk through, also while it moves (`adr-x68`). Giv
 - A path is searched as if the bodies were not there. A mover that a body stops is stalled and searches again after `STALL_TIME`, and finds the same path while the body stays.
 - A body that moves onto a walker leaves it inside: the walker can walk out, not further in (the `resolve` rule).
 - One grown area serves every walker. A walker narrower than the half width it was grown by stops a little early; a wider one overlaps a little.
-- Projectiles, sight (`can_see`) and the nav grid ignore bodies. The collision debug overlay does not draw them yet.
+- Projectiles, sight (`can_see`) and the nav grid ignore bodies. The collision debug overlay (F3) draws each body as a white box.
 
 ## Ray test
 
